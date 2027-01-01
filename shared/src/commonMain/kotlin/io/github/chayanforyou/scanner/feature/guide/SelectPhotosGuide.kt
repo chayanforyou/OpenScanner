@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -29,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.scanner.core.ui.AppButton
 import io.github.chayanforyou.scanner.core.ui.ButtonSize
 import io.github.chayanforyou.scanner.core.ui.Palette
+import io.github.chayanforyou.scanner.core.ui.rememberLoop
 import io.github.chayanforyou.scanner.domain.model.Guide
 import kotlin.math.PI
 import kotlin.math.cos
@@ -45,11 +44,7 @@ private const val NUMBER_GROWTH = 0.06f
 /** Shows that a finger drawn across [photos] selects them one after another. */
 @Composable
 internal fun SelectPhotosGuide(ready: Boolean, photos: List<Rect>) = OnceGuide(Guide.SelectPhotos, ready && photos.size == GUIDED_PHOTOS, delayMillis = 300) { close ->
-    // An ordinary animation jumps to its end when the device reduces motion, and the hand would never be seen.
-    val moment by produceState(0f) {
-        val start = withFrameMillis { it }
-        while (true) withFrameMillis { value = (it - start) % LOOP_MILLIS / LOOP_MILLIS.toFloat() }
-    }
+    val moment by rememberLoop(LOOP_MILLIS)
     val texts = rememberTextMeasurer()
     val numberStyle = MaterialTheme.typography.bodyMedium.copy(color = Palette.White)
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Draw a finger across photos to select them" }) {

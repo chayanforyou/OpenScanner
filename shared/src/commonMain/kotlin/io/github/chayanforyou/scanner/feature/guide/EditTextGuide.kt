@@ -1,10 +1,5 @@
 package io.github.chayanforyou.scanner.feature.guide
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,6 +56,7 @@ import io.github.chayanforyou.scanner.core.ui.ButtonSize
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.guideTitle
+import io.github.chayanforyou.scanner.core.ui.rememberLoop
 import io.github.chayanforyou.scanner.core.ui.samplePage
 import io.github.chayanforyou.scanner.domain.model.Guide
 import kotlin.math.PI
@@ -148,7 +144,8 @@ private fun progress(moment: Float, from: Float, to: Float) = ((moment - from) /
 
 @Composable
 private fun SamplePage() {
-    val moment by rememberInfiniteTransition().animateFloat(0f, LOOP_MILLIS.toFloat(), infiniteRepeatable(tween(LOOP_MILLIS, easing = LinearEasing)))
+    val loop by rememberLoop(LOOP_MILLIS)
+    val moment = loop * LOOP_MILLIS
     val style = MaterialTheme.typography.samplePage
     Box(Modifier.size(PageWidth, PageHeight).background(Palette.White).clearAndSetSemantics {}) {
         Text(APP_NAME, Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = Space.xl), Palette.InkSoft, style = style.copy(fontSize = 5.sp, lineHeight = 7.sp))

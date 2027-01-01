@@ -29,12 +29,14 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.scanner.core.ui.AppIconButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
+import io.github.chayanforyou.scanner.core.ui.FullMotion
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.cameraHint
 import io.github.chayanforyou.scanner.domain.model.Guide
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private const val OPEN_MILLIS = 800
 private const val HINT_AFTER_MILLIS = 500L
@@ -53,10 +55,10 @@ internal fun CameraGuide(ready: Boolean, button: Rect, drawButton: @Composable (
     var hint by remember { mutableStateOf(button) }
     OnceGuide(Guide.Camera, ready, delayMillis = 400, cover = { drawOpening(opening.value, hint, button) }) { close ->
         val hintAlpha = remember { Animatable(0f) }
-        LaunchedEffect(Unit) { opening.animateTo(1f, tween(OPEN_MILLIS, easing = OpenEasing)) }
+        LaunchedEffect(Unit) { withContext(FullMotion) { opening.animateTo(1f, tween(OPEN_MILLIS, easing = OpenEasing)) } }
         LaunchedEffect(Unit) {
             delay(HINT_AFTER_MILLIS)
-            hintAlpha.animateTo(1f, tween(HINT_FADE_MILLIS, easing = OpenEasing))
+            withContext(FullMotion) { hintAlpha.animateTo(1f, tween(HINT_FADE_MILLIS, easing = OpenEasing)) }
         }
         Text(
             "HD scan\nStart here",

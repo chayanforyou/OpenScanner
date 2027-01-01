@@ -1,10 +1,5 @@
 package io.github.chayanforyou.scanner.core.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,14 +56,12 @@ private const val PAGE_DIM = 0.39f
 
 @Composable
 fun DotSpinner(modifier: Modifier = Modifier) {
-    val head by rememberInfiniteTransition().animateFloat(
-        0f, DOTS.toFloat(), infiniteRepeatable(tween(DOTS * DOT_MILLIS, easing = LinearEasing)),
-    )
+    val turn by rememberLoop(DOTS * DOT_MILLIS)
     val color = MaterialTheme.colorScheme.primary
     Canvas(modifier.size(42.dp)) {
         val dot = Size(4.4.dp.toPx(), 6.2.dp.toPx())
         repeat(DOTS) { index ->
-            val age = (head.toInt() - index).mod(DOTS)
+            val age = ((turn * DOTS).toInt() - index).mod(DOTS)
             rotate(index * 360f / DOTS) {
                 drawRoundRect(
                     color, Offset(center.x - dot.width / 2, 0f), dot, CornerRadius(dot.width / 2),
@@ -97,11 +90,11 @@ fun BoxScope.ImportingPage(source: String) {
 
 @Composable
 private fun PetalSpinner() {
-    val turn by rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(PETAL_TURN_MILLIS, easing = LinearEasing)))
+    val turn by rememberLoop(PETAL_TURN_MILLIS)
     Canvas(Modifier.size(30.dp)) {
         val petal = Size(4.8.dp.toPx(), 9.4.dp.toPx())
         repeat(PETALS) { index ->
-            rotate(turn - index * 360f / PETALS) {
+            rotate((turn - index.toFloat() / PETALS) * 360) {
                 drawRoundRect(
                     Palette.White, Offset(center.x - petal.width / 2, 0f), petal, CornerRadius(petal.width / 2),
                     alpha = 0.9f - 0.8f * index / (PETALS - 1),
