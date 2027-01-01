@@ -1,15 +1,12 @@
 package io.github.chayanforyou.scanner.feature.guide
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -48,7 +45,11 @@ private const val NUMBER_GROWTH = 0.06f
 /** Shows that a finger drawn across [photos] selects them one after another. */
 @Composable
 internal fun SelectPhotosGuide(ready: Boolean, photos: List<Rect>) = OnceGuide(Guide.SelectPhotos, ready && photos.size == GUIDED_PHOTOS, delayMillis = 300) { close ->
-    val moment by rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(LOOP_MILLIS, easing = LinearEasing)))
+    // An ordinary animation jumps to its end when the device reduces motion, and the hand would never be seen.
+    val moment by produceState(0f) {
+        val start = withFrameMillis { it }
+        while (true) withFrameMillis { value = (it - start) % LOOP_MILLIS / LOOP_MILLIS.toFloat() }
+    }
     val texts = rememberTextMeasurer()
     val numberStyle = MaterialTheme.typography.bodyMedium.copy(color = Palette.White)
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Draw a finger across photos to select them" }) {
