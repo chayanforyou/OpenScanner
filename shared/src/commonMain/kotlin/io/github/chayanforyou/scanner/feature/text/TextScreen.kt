@@ -59,10 +59,11 @@ import io.github.chayanforyou.scanner.domain.model.Destination
 import io.github.chayanforyou.scanner.domain.usecase.TextFormat
 import kotlinx.coroutines.launch
 
-private enum class Panel { Proofread, Languages, Word, Share, Discard }
+private enum class Panel { Proofread, Languages, Word, Share, Discard, DiscardReading }
 
+/** [newScan] when the pages come from the camera and are kept only if their text is saved. */
 @Composable
-fun TextScreen(viewModel: TextViewModel, asWord: Boolean, onClose: () -> Unit) {
+fun TextScreen(viewModel: TextViewModel, asWord: Boolean, newScan: Boolean, onSaved: () -> Unit, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
@@ -75,7 +76,13 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, onClose: () -> Unit) {
     val fields = remember(state.pages, state.readings) {
         state.pages.associate { it.id to TextFieldState(state.texts[it.id]?.text.orEmpty(), TextRange.Zero) }
     }
-    val leave = { if (state.edited) panel = Panel.Discard else onClose() }
+    val leave = {
+        when {
+            newScan -> panel = Panel.DiscardReading
+            state.edited -> panel = Panel.Discard
+            else -> onClose()
+        }
+    }
 
     LaunchedEffect(fields) {
         fields.forEach { (id, field) -> launch { snapshotFlow { field.text.toString() }.collect { send(TextEvent.TextChanged(id, it)) } } }
@@ -83,6 +90,7 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, onClose: () -> Unit) {
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
+                TextEffect.Saved -> onSaved()
                 TextEffect.Closed -> onClose()
                 is TextEffect.Deliver -> deliver(listOf(effect.file), effect.destination)
                 is TextEffect.Message -> launch { snackbar.showSnackbar(effect.text) }
@@ -152,6 +160,7 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, onClose: () -> Unit) {
             dismiss,
         )
         Panel.Discard -> ConfirmDialog("Discard your changes?", "The changed text is not saved yet.", "Discard", onClose, dismiss)
+        Panel.DiscardReading -> ConfirmDialog("Prompt", "Are you sure you want to discard the recognition results?", "OK", onClose, dismiss, destructive = false)
         null -> Unit
     }
     state.progress?.let { ReadingOverlay(it, onCancel = { send(TextEvent.ReadingStopped) }) }

@@ -51,6 +51,8 @@ data class EnhanceState(
 ) {
     val item: EnhanceItem? get() = items.getOrNull(index)
 
+    val hasUnsavedLooks: Boolean get() = items.any { it.look != it.page.edits.look }
+
     /** Takes over stored pages, keeping looks not saved yet and dropping previews of pages that no longer look like them. */
     fun withPages(pages: List<Page>): EnhanceState {
         val known = items.associateBy { it.page.id }
@@ -220,7 +222,7 @@ class EnhanceViewModel(
                 ScanFilter.entries.forEach { renderThumbnail(item.page, it) }
                 renderLargePreview(item.page, ScanFilter.Original)
                 // A full render keeps the engine busy, so it waits for the previews, and for looks that are saved.
-                if (current.items.all { it.look == it.page.edits.look }) finishDrafts.inBackground()
+                if (!current.hasUnsavedLooks) finishDrafts.inBackground()
             }) {
                 emit(EnhanceEffect.Message("The preview could not be drawn"))
             }

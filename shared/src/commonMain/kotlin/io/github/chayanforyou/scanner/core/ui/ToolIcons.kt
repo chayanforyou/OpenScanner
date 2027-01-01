@@ -167,6 +167,15 @@ object ToolIcons {
         )
         fill("M4.3 3.5h2.7v1.2H4.3z", Palette.Black)
     }
+    val ModeScan by icon {
+        cut("M7.5 1.8h11.7A1.8 1.8 0 0 1 21 3.6v14.6h-2V3.8H7.5zM4.5 5.6h8.8L17 9.3v11.4a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 20.7V7.1a1.5 1.5 0 0 1 1.5-1.5zM6 12h8v1.7H6zM6 16h8v1.7H6z")
+    }
+    val ModeText by icon { cut(PAGE + "M7 8h10v3.2h-1.6V9.9H13v7.6h1.4v1.6H9.6v-1.6H11V9.9H8.6v1.3H7z") }
+    val ModeWord by icon { cut(PAGE + "M5.6 9h2l1.5 6L11 9h2l1.9 6 1.5-6h2l-2.4 9.4h-2L12 12.4l-2 6H8z") }
+    val ModeSign by icon { cut("M16.9 2.6l4.5 4.5L9.3 19.2 3 21l1.8-6.3zM12.5 19h9v2h-9z") }
+    val ModeErase by icon {
+        cut("M13.2 3.1a1.5 1.5 0 0 1 2.1 0l5.6 5.6a1.5 1.5 0 0 1 0 2.1l-4.7 4.7-7.7-7.7zM7.4 8.9l7.7 7.7-2.9 2.9H8.4l-5.3-5.3a1.5 1.5 0 0 1 0-2.1zM15 19h6.5v1.8H15z")
+    }
 
     private fun ImageVector.Builder.page(color: Color) {
         fill(PAGE, color)

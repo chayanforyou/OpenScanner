@@ -44,6 +44,7 @@ import io.github.chayanforyou.scanner.core.ui.RenameDocumentDialog
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.ToolSheet
+import io.github.chayanforyou.scanner.core.ui.UnsavedChangesDialog
 import io.github.chayanforyou.scanner.domain.model.A4_ASPECT
 import io.github.chayanforyou.scanner.domain.model.CardKind
 import io.github.chayanforyou.scanner.domain.model.CardSide
@@ -148,10 +149,12 @@ private fun SideCropScreen(sides: List<CardSide>, first: Int, onRetake: (Int) ->
     fun change(edit: CardSide.() -> CardSide) {
         edited = edited.mapIndexed { i, side -> if (i == index) side.edit() else side }
     }
-    BackAction(onBack = onBack)
+    var confirmingLeave by remember { mutableStateOf(false) }
+    val leave = { if (edited != sides) confirmingLeave = true else onBack() }
+    BackAction(onBack = leave)
     Surface(Modifier.fillMaxSize(), color = Palette.Black, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column {
-            AppTopBar("Crop", onBack)
+            AppTopBar("Crop", leave)
             Hint("Drag the frame to adjust the area", Modifier.padding(start = Space.xl))
             val side = edited[index]
             key(side.photo) {
@@ -164,4 +167,5 @@ private fun SideCropScreen(sides: List<CardSide>, first: Int, onRetake: (Int) ->
             }
         }
     }
+    if (confirmingLeave) UnsavedChangesDialog(onBack, { confirmingLeave = false })
 }

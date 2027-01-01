@@ -28,7 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -40,7 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.chayanforyou.scanner.core.ui.AcceptButton
+import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
+import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.scanner.core.ui.PageChip
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.AppTheme
@@ -55,6 +59,9 @@ import io.github.chayanforyou.scanner.domain.model.PlacedImage
 fun CollageScreen(viewModel: CollageViewModel, onSaved: (documentId: String) -> Unit, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    var confirmingLeave by remember { mutableStateOf(false) }
+    val leave = { confirmingLeave = true }
+    BackAction(onBack = leave)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
@@ -66,7 +73,7 @@ fun CollageScreen(viewModel: CollageViewModel, onSaved: (documentId: String) -> 
     AppTheme(dark = true) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column {
-                AppTopBar("Collage", onBack)
+                AppTopBar("Collage", leave)
                 Box(Modifier.weight(1f)) {
                     LazyColumn(contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(Space.m)) {
                         itemsIndexed(state.sheets) { index, placed -> Sheet(placed, "${index + 1}/${state.sheets.size}") }
@@ -87,6 +94,7 @@ fun CollageScreen(viewModel: CollageViewModel, onSaved: (documentId: String) -> 
             }
             if (state.saving) BusyOverlay("Saving…", blocksBack = true)
         }
+        if (confirmingLeave) ConfirmDialog("Leaving will discard the unsaved changes.", body = null, "Leave", onBack, { confirmingLeave = false })
     }
 }
 

@@ -106,8 +106,22 @@ private data class ImportFilesRoute(val returnsFiles: Boolean = false)
 @Serializable
 private data class CropRoute(val pageId: String, val afterImport: Boolean = false)
 
+/** [scanMode], [folderId] and [addsToDocument] lead back to the camera the pages came from. */
 @Serializable
-private data class EnhanceRoute(val documentId: String, val pageIds: List<String>, val afterImport: Boolean, val fromCamera: Boolean = false, val mode: ScanMode = ScanMode.Document)
+private data class EnhanceRoute(
+    val documentId: String,
+    val pageIds: List<String>,
+    val afterImport: Boolean,
+    val fromCamera: Boolean = false,
+    val scanMode: ScanMode = ScanMode.Document,
+    val folderId: String? = null,
+    val addsToDocument: Boolean = false,
+) {
+    /** What the pages are reviewed for. */
+    val mode: ScanMode get() = scanMode.takeIf { it.checksBorders } ?: ScanMode.Document
+
+    val camera: CameraRoute get() = CameraRoute(documentId.takeIf { addsToDocument }, folderId, mode = scanMode)
+}
 
 @Serializable
 private data class DocumentRoute(val documentId: String, val asGrid: Boolean = false)
@@ -297,7 +311,7 @@ private fun MainScreens() {
                         addsWatermark -> markup(MarkupTool.Watermark)
                         mode == ScanMode.Erase -> markup(MarkupTool.Erase)
                         mode == ScanMode.IdCards -> null
-                        else -> EnhanceRoute(documentId, pageIds, afterImport = true, fromCamera = true, mode.takeIf { it.checksBorders } ?: ScanMode.Document)
+                        else -> EnhanceRoute(documentId, pageIds, afterImport = true, fromCamera = true, mode, route.folderId, addsToDocument = route.intoDocument != null)
                     }
                     when {
                         route.returnsPages -> returnPages(pageIds)
@@ -347,12 +361,17 @@ private fun MainScreens() {
                 onExtractText = { entry.once { nav.navigate(TextRoute(route.documentId, listOf(it))) } },
                 onSign = { entry.once { nav.navigate(MarkupRoute(route.documentId, MarkupTool.Sign, it)) } },
                 onSaved = { pageIds ->
-                    back(entry)
+                    // Text that is not wanted after all leads back to the pages it was read from.
+                    if (route.mode != ScanMode.Text) back(entry)
                     when {
                         route.mode.readsText -> nav.navigate(TextRoute(route.documentId, pageIds, route.mode == ScanMode.Word, endsInDocument = true))
                         route.mode == ScanMode.Sign -> nav.navigate(MarkupRoute(route.documentId, MarkupTool.Sign, pageIds.singleOrNull(), endsInDocument = true))
                         route.afterImport -> showDocument(route.documentId)
                     }
+                },
+                onDiscarded = {
+                    back(entry)
+                    if (route.fromCamera) nav.navigate(route.camera)
                 },
                 onBack = { back(entry) },
             )
@@ -423,9 +442,17 @@ private fun MainScreens() {
             TextScreen(
                 koinViewModel { parametersOf(route.documentId, route.pageIds) },
                 route.asWord,
+                newScan = route.endsInDocument && !route.asWord,
+                onSaved = {
+                    back(entry)
+                    if (route.endsInDocument) {
+                        nav.popBackStack<EnhanceRoute>(inclusive = true)
+                        showDocument(route.documentId)
+                    }
+                },
                 onClose = {
                     back(entry)
-                    if (route.endsInDocument) showDocument(route.documentId)
+                    if (route.endsInDocument && route.asWord) showDocument(route.documentId)
                 },
             )
         }

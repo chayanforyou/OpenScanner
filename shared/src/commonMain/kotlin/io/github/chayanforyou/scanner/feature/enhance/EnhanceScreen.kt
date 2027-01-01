@@ -78,11 +78,14 @@ import io.github.chayanforyou.scanner.core.ui.AppButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.AppTheme
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
+import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.ButtonSize
 import io.github.chayanforyou.scanner.core.ui.CompareButton
+import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.scanner.core.ui.DeletablePage
 import io.github.chayanforyou.scanner.core.ui.DeletePagesDialog
+import io.github.chayanforyou.scanner.core.ui.DiscardScansDialog
 import io.github.chayanforyou.scanner.core.ui.FilterChoice
 import io.github.chayanforyou.scanner.core.ui.FilterIconTile
 import io.github.chayanforyou.scanner.core.ui.PageLoader
@@ -95,6 +98,7 @@ import io.github.chayanforyou.scanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.ToolSheet
+import io.github.chayanforyou.scanner.core.ui.UnsavedChangesDialog
 import io.github.chayanforyou.scanner.core.ui.ZoomState
 import io.github.chayanforyou.scanner.core.ui.choice
 import io.github.chayanforyou.scanner.core.ui.dashedBorder
@@ -128,6 +132,7 @@ fun EnhanceScreen(
     onExtractText: (pageId: String) -> Unit,
     onSign: (pageId: String) -> Unit,
     onSaved: (pageIds: List<String>) -> Unit,
+    onDiscarded: () -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -147,6 +152,14 @@ fun EnhanceScreen(
     var renaming by remember { mutableStateOf(false) }
     var choosingLanguages by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
+    var confirmingLeave by remember { mutableStateOf(false) }
+    var discarding by remember { mutableStateOf(false) }
+    val leave = {
+        if (state.busyMessage == null && state.importing == null && !discarding) {
+            if (state.items.isNotEmpty() && (afterImport || state.hasUnsavedLooks)) confirmingLeave = true else onBack()
+        }
+    }
+    BackAction(onBack = leave)
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -156,7 +169,7 @@ fun EnhanceScreen(
                     snapshotFlow { state.items.size }.first { it > effect.index }
                     pager.scrollToPage(effect.index)
                 }
-                EnhanceEffect.NoPagesLeft -> onBack()
+                EnhanceEffect.NoPagesLeft -> if (discarding) onDiscarded() else onBack()
                 is EnhanceEffect.Message -> snackbar.showSnackbar(effect.text)
             }
         }
@@ -169,11 +182,11 @@ fun EnhanceScreen(
             Column {
                 if (mode == ScanMode.Text) {
                     Box {
-                        AppTopBar("", onBack, background = MaterialTheme.colorScheme.background)
+                        AppTopBar("", leave, background = MaterialTheme.colorScheme.background)
                         LanguageButton(state.languages, { choosingLanguages = true }, Modifier.align(Alignment.BottomCenter))
                     }
                 } else if (afterImport) {
-                    AppTopBar(state.title, onBack, onRename = { renaming = true }, background = MaterialTheme.colorScheme.background) {
+                    AppTopBar(state.title, leave, onRename = { renaming = true }, background = MaterialTheme.colorScheme.background) {
                         if (addsPages) TextButton(onAdd) { Text("Add", style = MaterialTheme.typography.bodyLarge) }
                     }
                 } else {
@@ -237,7 +250,7 @@ fun EnhanceScreen(
                     if (afterImport) {
                         ImportTools(state, send, onImportImages, onRetake.takeIf { fromCamera }, onCrop, onExtractText, onSign, allTools = mode == ScanMode.Document, onManagePages = { managingPages = true })
                     } else {
-                        SheetTitleBar("Filter", onBack, { send(EnhanceEvent.Save) }, acceptEnabled = item != null)
+                        SheetTitleBar("Filter", leave, { send(EnhanceEvent.Save) }, acceptEnabled = item != null)
                     }
                 }
             }
@@ -256,6 +269,20 @@ fun EnhanceScreen(
             state.importing?.let { ProgressOverlay(it.done, it.total) }
         }
         if (renaming) RenameDocumentDialog(state.title, { send(EnhanceEvent.Rename(it)) }, { renaming = false })
+        if (confirmingLeave) {
+            val dismiss = { confirmingLeave = false }
+            val discard = {
+                discarding = true
+                send(EnhanceEvent.DeletePages(state.items.mapTo(mutableSetOf()) { it.page.id }))
+            }
+            when {
+                !afterImport -> UnsavedChangesDialog(onBack, dismiss)
+                !fromCamera -> ConfirmDialog("Note", "Images not saved yet. Do you want to discard images?", "Discard", discard, dismiss)
+                // The document was there before these pages, and it stays.
+                state.documentPageCount > state.items.size -> DiscardScansDialog(discard, dismiss)
+                else -> ConfirmDialog("Unsaved Document", "Leaving without saving will discard your document. Continue?", "Leave", discard, dismiss)
+            }
+        }
         if (confirmingDelete) {
             DeletePagesDialog(
                 count = 1, state.documentPageCount,

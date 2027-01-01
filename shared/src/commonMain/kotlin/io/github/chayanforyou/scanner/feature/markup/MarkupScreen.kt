@@ -43,7 +43,6 @@ import io.github.chayanforyou.scanner.core.ui.AcceptButton
 import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.CompareButton
-import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.scanner.core.ui.PageChip
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.AppTheme
@@ -54,6 +53,7 @@ import io.github.chayanforyou.scanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.ToolSheet
+import io.github.chayanforyou.scanner.core.ui.UnsavedChangesDialog
 import io.github.chayanforyou.scanner.core.ui.ZoomState
 import io.github.chayanforyou.scanner.core.ui.heightToWidth
 import io.github.chayanforyou.scanner.core.ui.pinchZoom
@@ -101,9 +101,7 @@ fun MarkupScreen(viewModel: MarkupViewModel, onClose: () -> Unit) {
             }
             if (state.saving) BusyOverlay("Saving…", blocksBack = true)
         }
-        if (confirmingLeave) {
-            ConfirmDialog("Unsaved Changes", "Leaving will discard the unsaved changes.", "Discard", onClose, { confirmingLeave = false })
-        }
+        if (confirmingLeave) UnsavedChangesDialog(onClose, { confirmingLeave = false })
     }
 }
 

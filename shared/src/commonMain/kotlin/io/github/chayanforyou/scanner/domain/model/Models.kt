@@ -102,7 +102,7 @@ data class ExportedFile(val path: String, val mimeType: String, val sizeBytes: L
 enum class BorderHabit(val label: String) { Ask("Ask"), EachScan("After each scan"), Later("Later") }
 
 /** What is shown only until it was seen once. */
-enum class Guide { Camera, ImportFiles, EditText }
+enum class Guide { Camera, ImportFiles, EditText, SelectPhotos }
 
 /** The long side is the width, as camera sensors give it. */
 data class PhotoSize(val width: Int, val height: Int) {

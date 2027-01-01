@@ -54,6 +54,7 @@ sealed interface TextEvent {
 }
 
 sealed interface TextEffect {
+    data object Saved : TextEffect
     data object Closed : TextEffect
     data class Deliver(val file: ExportedFile, val destination: Destination) : TextEffect
     data class Message(val text: String) : TextEffect
@@ -150,7 +151,7 @@ class TextViewModel(
         viewModelScope.launch {
             attempt({
                 store()
-                emit(TextEffect.Closed)
+                emit(TextEffect.Saved)
             }) { emit(TextEffect.Message("The text could not be saved. Check free storage and try again.")) }
         }
     }

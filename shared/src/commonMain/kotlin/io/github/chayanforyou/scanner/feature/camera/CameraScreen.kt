@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.scanner.core.ui.BackAction
+import io.github.chayanforyou.scanner.core.ui.DiscardScansDialog
 import io.github.chayanforyou.scanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.scanner.core.ui.EmptyState
@@ -69,9 +71,10 @@ fun CameraScreen(
     var cameraMissing by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<CameraMenu?>(null) }
     var choosingHabit by remember { mutableStateOf(false) }
-    var afterDiscard by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var aligned by rememberSaveable { mutableStateOf(false) }
+    var confirmingDiscard by remember { mutableStateOf(false) }
     val currentCamera by rememberUpdatedState(camera)
-    val leave = { if (state.photos.isEmpty()) onBack() else afterDiscard = onBack }
+    val leave = { if (state.photos.isEmpty()) onBack() else confirmingDiscard = true }
 
     val sheet = state.sheet.takeIf { state.showsSheet }
     if (sheet == null) CaptureWindow()
@@ -119,10 +122,11 @@ fun CameraScreen(
                                 CameraPreview(state.flash, state.settings.photoSize, viewModel::checkFrame, { camera = it; cameraMissing = it == null }, photoArea)
                                 if (state.scanMode == ScanMode.IdCards) state.cardSide?.let { CardGuide(state.card, it, PHOTO_RATIO, photoArea) }
                                 else ViewfinderOverlay(
-                                    state.tracker, state.settings.cameraGrid, outlined = state.scanMode == ScanMode.Document && !state.busy, photoArea,
+                                    state.tracker, state.settings.cameraGrid, outlined = state.scanMode == ScanMode.Document && aligned && !state.busy, photoArea,
                                 )
                                 if (state.scanMode == ScanMode.Book) BookGuide(state.spread, photoArea)
-                                if (state.scanMode == ScanMode.Document) AlignGuide(cameraReady = camera != null, photoArea)
+                                if (state.scanMode == ScanMode.Document && !aligned) AlignGuide(state.live, photoArea) { aligned = true }
+                                ModeSign(state.scanMode)
                             }
                             cameraMissing -> EmptyState("No camera found", "You can still import photos from your library.") {
                                 AppButton("Import photos", { onImportImages(returnsFiles) })
@@ -165,11 +169,11 @@ fun CameraScreen(
                         shutterEnabled = camera != null && !state.busy,
                         actions = ShutterActions(
                             onShutter = viewModel::pressShutter,
-                            onDiscardBatch = { if (state.retakenSide != null) send(CameraEvent.RetakeCancelled) else if (state.photos.isEmpty()) viewModel.discardBatch() else afterDiscard = viewModel::discardBatch },
+                            onDiscardBatch = { if (state.retakenSide != null) send(CameraEvent.RetakeCancelled) else if (state.photos.isEmpty()) viewModel.discardBatch() else confirmingDiscard = true },
                             onFinishBatch = { send(CameraEvent.BatchFinished) },
                             onImportImages = { onImportImages(returnsFiles) },
                             onImportFiles = { onImportFiles(returnsFiles) },
-                            onMode = { send(CameraEvent.ScanModeSelected(it)) },
+                            onMode = { aligned = true; send(CameraEvent.ScanModeSelected(it)) },
                             onUnavailable = announceUnavailable,
                         ),
                         Modifier.height(panelHeight),
@@ -189,7 +193,11 @@ fun CameraScreen(
             )
         }
         state.importing?.let { ProgressOverlay(it.done, it.total, delayMillis = 800) }
-        afterDiscard?.let { ConfirmDialog("Discard your scans?", body = null, "Discard", it, onDismiss = { afterDiscard = null }) }
+        if (confirmingDiscard) {
+            val dismiss = { confirmingDiscard = false }
+            if (sheet == null) DiscardScansDialog(viewModel::discardBatch, dismiss)
+            else ConfirmDialog("Discard Scans", "Closing will discard the scans you captured.", "Discard", viewModel::discardBatch, dismiss)
+        }
     }
 }
 

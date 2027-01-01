@@ -83,6 +83,8 @@ data class CameraState(
     val flash: FlashMode = FlashMode.Off,
     val settings: AppSettings = AppSettings(),
     val tracker: PageTracker = PageTracker(),
+    /** The camera has started to deliver pictures. */
+    val live: Boolean = false,
     val photos: List<String> = emptyList(),
     val border: PhotoBorder? = null,
     val sheet: CardSheet? = null,
@@ -165,7 +167,7 @@ internal fun reduceCamera(state: CameraState, event: CameraEvent): CameraState =
     is CameraEvent.CardSelected -> state.copy(card = event.card)
     CameraEvent.CardStarted -> state.copy(copyingCard = true)
     is CameraEvent.FlashSelected -> state.copy(flash = event.flash)
-    is CameraEvent.FrameChecked -> state.copy(tracker = state.tracker.seen(event.page, event.aspect))
+    is CameraEvent.FrameChecked -> state.copy(tracker = state.tracker.seen(event.page, event.aspect), live = true)
     CameraEvent.ShutterPressed -> state.copy(capturing = true, tracker = state.tracker.captured())
     is CameraEvent.PhotoTaken -> if (state.checksBorder) state.copy(photos = listOf(event.path)) else state.copy(
         capturing = false,
@@ -193,7 +195,7 @@ internal fun reduceCamera(state: CameraState, event: CameraEvent): CameraState =
     CameraEvent.RetakeCancelled -> state.copy(retakenSide = null)
     is CameraEvent.SheetAccepted -> state.copy(importing = ImportProgress(0, 1))
     CameraEvent.BatchFinished -> state.copy(importing = ImportProgress(0, state.photos.size))
-    CameraEvent.BatchDiscarded -> state.copy(photos = emptyList(), copyingCard = false, sheet = null)
+    CameraEvent.BatchDiscarded -> state.copy(photos = emptyList(), copyingCard = false, sheet = null, retakenSide = null)
     is CameraEvent.ImagesPicked -> state.copy(importing = ImportProgress(0, event.uris.size))
     is CameraEvent.ImportAdvanced -> state.copy(importing = event.progress)
     CameraEvent.ImportFailed -> state.copy(importing = null, photos = emptyList(), border = null, copyingCard = false, sheet = null, retakenSide = null)

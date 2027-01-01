@@ -1,10 +1,7 @@
 package io.github.chayanforyou.scanner.feature.camera
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -18,9 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -79,31 +73,28 @@ private fun DrawScope.drawThirds(area: Rect) {
     }
 }
 
-private const val ALIGN_GUIDE_MILLIS = 1500L
+private const val ALIGN_GUIDE_MILLIS = 1000L
 private const val ALIGN_WINDOW_LEFT = 0.164f
 private const val ALIGN_WINDOW_TOP = 0.139f
 
-/** Shows each time the camera opens, for a moment, where to hold the paper. */
+/** Shows where to hold the paper, until the picture has been [live] for a moment. */
 @Composable
-internal fun AlignGuide(cameraReady: Boolean, modifier: Modifier) {
-    var over by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(cameraReady) {
-        if (!cameraReady) return@LaunchedEffect
+internal fun AlignGuide(live: Boolean, modifier: Modifier, onOver: () -> Unit) {
+    LaunchedEffect(live) {
+        if (!live) return@LaunchedEffect
         delay(ALIGN_GUIDE_MILLIS)
-        over = true
+        onOver()
     }
-    AnimatedVisibility(!over, modifier, enter = EnterTransition.None, exit = fadeOut()) {
-        BoxWithConstraints(contentAlignment = Alignment.TopCenter) {
-            Canvas(Modifier.fillMaxSize()) {
-                val window = Rect(size.width * ALIGN_WINDOW_LEFT, size.height * ALIGN_WINDOW_TOP, size.width * (1 - ALIGN_WINDOW_LEFT), size.height * (1 - ALIGN_WINDOW_TOP))
-                clipRect(window.left, window.top, window.right, window.bottom, ClipOp.Difference) { drawRect(Palette.Black.copy(alpha = 0.5f)) }
-                drawCornerBrackets(window)
-            }
-            Box(
-                Modifier.padding(top = maxHeight * 0.081f - 18.dp).height(36.dp).background(Palette.Black.copy(alpha = 0.5f), CircleShape).padding(horizontal = Space.l),
-                contentAlignment = Alignment.Center,
-            ) { Text("Align the file or image to scan", color = Palette.White, style = MaterialTheme.typography.bodyMedium) }
+    BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
+        Canvas(Modifier.fillMaxSize()) {
+            val window = Rect(size.width * ALIGN_WINDOW_LEFT, size.height * ALIGN_WINDOW_TOP, size.width * (1 - ALIGN_WINDOW_LEFT), size.height * (1 - ALIGN_WINDOW_TOP))
+            clipRect(window.left, window.top, window.right, window.bottom, ClipOp.Difference) { drawRect(Palette.Black.copy(alpha = 0.5f)) }
+            drawCornerBrackets(window)
         }
+        Box(
+            Modifier.padding(top = maxHeight * 0.081f - 18.dp).height(36.dp).background(Palette.Black.copy(alpha = 0.5f), CircleShape).padding(horizontal = Space.l),
+            contentAlignment = Alignment.Center,
+        ) { Text("Align the file or image to scan", color = Palette.White, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 

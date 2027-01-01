@@ -45,6 +45,7 @@ import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.ButtonSize
+import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.scanner.core.ui.ReorderHint
 import io.github.chayanforyou.scanner.core.ui.ReorderablePage
 import io.github.chayanforyou.scanner.core.ui.SelectionBox
@@ -56,6 +57,9 @@ fun MergeScreen(viewModel: MergeViewModel, onMerged: (documentId: String) -> Uni
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var adding by remember { mutableStateOf(false) }
+    var confirmingLeave by remember { mutableStateOf(false) }
+    val leave = { confirmingLeave = true }
+    BackAction(onBack = leave)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
@@ -67,7 +71,7 @@ fun MergeScreen(viewModel: MergeViewModel, onMerged: (documentId: String) -> Uni
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { AppTopBar("Merge Documents", onBack) },
+        topBar = { AppTopBar("Merge Documents", leave) },
         bottomBar = { MergeBar(state, viewModel::send, onAdd = { adding = true }) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -81,6 +85,9 @@ fun MergeScreen(viewModel: MergeViewModel, onMerged: (documentId: String) -> Uni
             onAdd = { viewModel.send(MergeEvent.DocumentsAdded(it)); adding = false },
             onClose = { adding = false },
         )
+    }
+    if (confirmingLeave) {
+        ConfirmDialog("Discard Merge", "Your selected documents will not be saved if you go back.", "Discard", onBack, { confirmingLeave = false })
     }
     if (state.merging) BusyOverlay("Merging…", delayMillis = 300, blocksBack = true)
 }

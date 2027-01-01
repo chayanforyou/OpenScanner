@@ -27,7 +27,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,10 +51,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -76,6 +80,8 @@ import io.github.chayanforyou.scanner.core.ui.importTitle
 import io.github.chayanforyou.scanner.core.ui.rememberImagePicker
 import io.github.chayanforyou.scanner.core.ui.rememberPhotoAccess
 import io.github.chayanforyou.scanner.domain.repository.PhotoAlbum
+import io.github.chayanforyou.scanner.feature.guide.GUIDED_PHOTOS
+import io.github.chayanforyou.scanner.feature.guide.SelectPhotosGuide
 
 private const val COLUMNS = 3
 internal val ImportTitleOffset = DpOffset(Space.xs, 0.7.dp)
@@ -88,6 +94,7 @@ fun SelectPhotoScreen(viewModel: SelectPhotoViewModel, onImport: (List<String>) 
     val pickWithoutAccess = rememberImagePicker(onImport)
     var choosingAlbum by remember { mutableStateOf(false) }
     var openedPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+    val firstPhotos = remember { mutableStateMapOf<Int, Rect>() }
 
     LaunchedEffect(Unit) { if (!access.granted) access.request() }
     // Photos can be added, or access widened, while the app is in the background.
@@ -109,7 +116,7 @@ fun SelectPhotoScreen(viewModel: SelectPhotoViewModel, onImport: (List<String>) 
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 when {
-                    access.granted -> if (state.loaded) PhotoGrid(state, send, onOpen = { openedPhoto = it })
+                    access.granted -> if (state.loaded) PhotoGrid(state, send, onOpen = { openedPhoto = it }, onFirstPhotoPlaced = { index, place -> firstPhotos[index] = place })
                     access.refused -> EmptyState(
                         "Photo access is off",
                         "Allow photos in Settings to see your gallery here. Photos stay on this device.",
@@ -132,6 +139,7 @@ fun SelectPhotoScreen(viewModel: SelectPhotoViewModel, onImport: (List<String>) 
                     onBack = { openedPhoto = null },
                 )
             }
+            SelectPhotosGuide(ready = access.granted && state.loaded, firstPhotos.toSortedRects())
         }
     }
 }
@@ -141,8 +149,10 @@ internal fun ImportButton(count: Int, onClick: () -> Unit) {
     AppButton("Import($count)", onClick, Modifier.padding(end = Space.m), enabled = count > 0, size = ButtonSize.Compact)
 }
 
+private fun Map<Int, Rect>.toSortedRects() = entries.sortedBy { it.key }.map { it.value }
+
 @Composable
-private fun PhotoGrid(state: SelectPhotoState, send: (SelectPhotoEvent) -> Unit, onOpen: (String) -> Unit) {
+private fun PhotoGrid(state: SelectPhotoState, send: (SelectPhotoEvent) -> Unit, onOpen: (String) -> Unit, onFirstPhotoPlaced: (index: Int, place: Rect) -> Unit) {
     val photos = state.album?.photos.orEmpty()
     if (photos.isEmpty()) return EmptyState("No photos", "Photos on this device appear here.")
     val grid = rememberLazyGridState()
@@ -155,18 +165,21 @@ private fun PhotoGrid(state: SelectPhotoState, send: (SelectPhotoEvent) -> Unit,
         contentPadding = PaddingValues(start = 7.dp, top = 5.7.dp, end = 7.dp, bottom = Space.s),
         horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(Space.s),
     ) {
-        items(photos, key = { it }) { photo -> 
-            PhotoTile(photo, state.selection.indexOf(photo) + 1, onOpen = { onOpen(photo) }, onToggle = { send(SelectPhotoEvent.PhotoToggled(photo)) })
+        itemsIndexed(photos, key = { _, photo -> photo }) { index, photo ->
+            PhotoTile(
+                photo, state.selection.indexOf(photo) + 1, onOpen = { onOpen(photo) }, onToggle = { send(SelectPhotoEvent.PhotoToggled(photo)) },
+                if (index < GUIDED_PHOTOS) Modifier.onGloballyPositioned { onFirstPhotoPlaced(index, it.boundsInRoot()) } else Modifier,
+            )
         }
     }
 }
 
 /** [place] is the photo's number in the selection, or 0 when it is not selected. */
 @Composable
-private fun PhotoTile(photo: String, place: Int, onOpen: () -> Unit, onToggle: () -> Unit) {
+private fun PhotoTile(photo: String, place: Int, onOpen: () -> Unit, onToggle: () -> Unit, modifier: Modifier) {
     val selected = place > 0
     Box(
-        Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer)
+        modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClickLabel = "Open", onClick = onOpen),
     ) {
         AsyncImage(photo, "Photo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

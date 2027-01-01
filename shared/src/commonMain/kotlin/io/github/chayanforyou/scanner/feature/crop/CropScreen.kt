@@ -19,11 +19,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.scanner.core.ui.AcceptButton
+import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.AppTheme
@@ -33,12 +36,16 @@ import io.github.chayanforyou.scanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.ToolSheet
+import io.github.chayanforyou.scanner.core.ui.UnsavedChangesDialog
 
 @Composable
 fun CropScreen(viewModel: CropViewModel, afterImport: Boolean, onSaved: () -> Unit, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = remember { SnackbarHostState() }
+    var confirmingLeave by remember { mutableStateOf(false) }
+    val leave = { if (state.item?.changed == true) confirmingLeave = true else onBack() }
+    BackAction { if (!state.saving) leave() }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect {
             when (it) {
@@ -55,7 +62,7 @@ fun CropScreen(viewModel: CropViewModel, afterImport: Boolean, onSaved: () -> Un
             contentColor = MaterialTheme.colorScheme.onBackground,
         ) {
             Column(Modifier.fillMaxSize()) {
-                if (afterImport) AppTopBar("Crop", onBack, background = MaterialTheme.colorScheme.background) else Spacer(Modifier.statusBarsPadding())
+                if (afterImport) AppTopBar("Crop", leave, background = MaterialTheme.colorScheme.background) else Spacer(Modifier.statusBarsPadding())
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     state.item?.let { item ->
                         key(item.page.id) {
@@ -80,12 +87,13 @@ fun CropScreen(viewModel: CropViewModel, afterImport: Boolean, onSaved: () -> Un
                 } else {
                     ToolSheet {
                         Row(Modifier.fillMaxWidth().padding(vertical = Space.s)) { CropTools(state, send) }
-                        SheetTitleBar("Crop", onBack, { send(CropEvent.Save) }, acceptEnabled = state.item != null)
+                        SheetTitleBar("Crop", leave, { send(CropEvent.Save) }, acceptEnabled = state.item != null)
                     }
                 }
             }
             if (state.saving) BusyOverlay("Flattening page")
         }
+        if (confirmingLeave) UnsavedChangesDialog(onBack, { confirmingLeave = false })
     }
 }
 

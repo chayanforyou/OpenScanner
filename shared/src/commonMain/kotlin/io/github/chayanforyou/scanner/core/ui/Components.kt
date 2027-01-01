@@ -576,21 +576,29 @@ fun DialogCard(title: String, onDismiss: () -> Unit, content: @Composable Column
 }
 
 @Composable
-fun ConfirmDialog(title: String, body: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun ConfirmDialog(title: String, body: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = true) {
     DialogCard(title, onDismiss) {
         if (body != null) {
-            Text(
-                body, Modifier.fillMaxWidth().padding(top = Space.m), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-            )
+            // One line stands in the middle; more lines fill the width and start at the left.
+            Box(Modifier.fillMaxWidth().padding(top = Space.m), contentAlignment = Alignment.Center) {
+                Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            }
         }
         Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             val scheme = MaterialTheme.colorScheme
             DialogButton("Cancel", scheme.onSurface, scheme.secondaryContainer, onDismiss)
-            DialogButton(confirm, scheme.error, scheme.error.copy(alpha = 0.3f)) { onDismiss(); onConfirm() }
+            val (ink, fill) = if (destructive) scheme.error to scheme.error.copy(alpha = 0.3f) else scheme.onPrimary to scheme.primary
+            DialogButton(confirm, ink, fill) { onDismiss(); onConfirm() }
         }
     }
 }
+
+@Composable
+fun UnsavedChangesDialog(onDiscard: () -> Unit, onDismiss: () -> Unit) =
+    ConfirmDialog("Unsaved Changes", "Leaving will discard the unsaved changes.", "Discard", onDiscard, onDismiss)
+
+@Composable
+fun DiscardScansDialog(onDiscard: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog("Discard your scans?", body = null, "Discard", onDiscard, onDismiss)
 
 @Composable
 private fun RowScope.DialogButton(text: String, color: Color, background: Color, onClick: () -> Unit) {
