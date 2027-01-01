@@ -13,6 +13,7 @@ import coil3.ComponentRegistry
 import io.github.chayanforyou.scanner.data.PhotoFetcher
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreGraphics.CGRectMake
+import platform.Foundation.NSBundle
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
@@ -226,3 +227,6 @@ actual fun rememberGallerySaver(onResult: (saved: Boolean) -> Unit): (List<Pictu
         }
     }
 }
+
+@Composable
+actual fun rememberAppVersion(): String = remember { NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "" }

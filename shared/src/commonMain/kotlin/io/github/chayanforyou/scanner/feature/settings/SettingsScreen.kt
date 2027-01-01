@@ -39,6 +39,7 @@ import io.github.chayanforyou.scanner.core.ui.AppMenu
 import io.github.chayanforyou.scanner.core.ui.AppSwitch
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.choice
+import io.github.chayanforyou.scanner.core.ui.rememberAppVersion
 import io.github.chayanforyou.scanner.domain.model.AppSettings
 import io.github.chayanforyou.scanner.domain.model.BorderHabit
 import io.github.chayanforyou.scanner.domain.model.ExportQuality
@@ -105,9 +106,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
                 LinkRow(AppIcons.Code, "Source code", "GitHub", "https://github.com/chayanforyou/OpenScanner")
             }
             SettingsCard("About") {
+                SettingRow(AppIcons.Info, "Version", Modifier) { Value(rememberAppVersion()) }
+                LinkRow(AppIcons.Shield, "License", "GPL-3.0", "https://github.com/chayanforyou/OpenScanner/blob/main/LICENSE")
                 Text(
-                    "Scans never leave this device: $APP_NAME has no account, no ads and no internet access. " +
-                        "Image processing uses OpenCV, under the Apache License 2.0.",
+                    "Scans never leave this device: $APP_NAME has no account, no ads and no internet access.",
                     Modifier.padding(horizontal = Space.l, vertical = Space.s),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
@@ -142,19 +144,21 @@ private fun SettingRow(icon: ImageVector, title: String, modifier: Modifier, tra
 @Composable
 private fun LinkRow(icon: ImageVector, title: String, place: String, address: String) {
     val browser = LocalUriHandler.current
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
     SettingRow(icon, title, Modifier.clickable(role = Role.Button) { browser.openUri(address) }) {
-        Text(place, color = color, style = MaterialTheme.typography.bodyMedium)
-        Icon(AppIcons.ChevronRight, null, Modifier.padding(start = Space.xs).size(12.dp), tint = color)
+        Value(place)
+        Icon(AppIcons.ChevronRight, null, Modifier.padding(start = Space.xs).size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+@Composable
+private fun Value(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
 private fun <T> Picker(icon: ImageVector, title: String, options: List<T>, selected: T, name: (T) -> String, onSelect: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         SettingRow(icon, title, Modifier.clickable { open = true }) {
-            Text(name(selected), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Value(name(selected))
         }
         Box(Modifier.align(Alignment.BottomEnd)) {
             AppMenu(open, { open = false }) {

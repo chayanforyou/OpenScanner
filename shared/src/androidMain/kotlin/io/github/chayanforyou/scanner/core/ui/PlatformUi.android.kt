@@ -340,3 +340,9 @@ private fun Context.addToGallery(pictures: List<Picture>): Boolean {
         false
     }
 }
+
+@Composable
+actual fun rememberAppVersion(): String {
+    val context = LocalContext.current
+    return remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+}

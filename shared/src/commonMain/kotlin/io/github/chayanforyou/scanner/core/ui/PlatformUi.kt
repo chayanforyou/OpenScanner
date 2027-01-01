@@ -55,3 +55,6 @@ expect fun rememberGallerySaver(onResult: (saved: Boolean) -> Unit): (List<Pictu
 /** Lets the user choose where to keep copies. [onResult] gets null when cancelled. */
 @Composable
 expect fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<String>, mimeType: String) -> Unit
+
+@Composable
+expect fun rememberAppVersion(): String
