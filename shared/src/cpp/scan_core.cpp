@@ -14,11 +14,12 @@ namespace {
 
 constexpr int kDetectSide = 640;
 constexpr double kMinAreaFraction = 0.08;
-constexpr double kBorderSupport = 0.55;
-constexpr double kStepShare = 0.7;
-constexpr double kStepFull = 25;
-constexpr double kSupportShare = 0.55;
-constexpr double kWorstShare = 0.1;
+constexpr float kBorderSupport = 0.55f;
+constexpr float kStepFull = 25;
+constexpr float kLeastEdge = 0.58f;
+constexpr float kHeaderEdge = 0.6f;
+constexpr float kPageEndEdge = 0.7f;
+constexpr float kRimEdge = 0.4f;
 constexpr double kEdgeStep = 0.02;
 constexpr double kPaperBlur = 3.0;
 constexpr double kWhite = 0.9;
@@ -99,31 +100,75 @@ float colourStep(const cv::Mat& lab, const cv::Point2f& p, const cv::Point2f& of
     return std::hypot(static_cast<float>(a[0] - b[0]), static_cast<float>(a[1] - b[1]), static_cast<float>(a[2] - b[2]));
 }
 
-// Share of a side that lies on an edge running the same way. Text and patterns crossing it do not count.
-// A side along the photo border counts for a fixed part: a page may be cut off there, but the border is no evidence.
-float sideSupport(const cv::Point2f& a, const cv::Point2f& b, const EdgeField& f) {
+struct SideMatch {
+    float edge = 0;    // share that lies on an edge running the same way
+    float step = 0;    // the same, weighted by how much the colour changes there
+    float border = 0;  // share along the photo border
+    std::vector<cv::Vec3b> inside;
+
+    // A page may be cut off by the photo, but the border is no evidence, so it counts for a fixed part.
+    float support() const { return edge + kBorderSupport * border; }
+};
+
+// Text and patterns crossing a side do not count. [bend] is how far its middle stands out, as a share of its length.
+SideMatch matchSide(const cv::Point2f& a, const cv::Point2f& b, float bend, const EdgeField& f) {
+    SideMatch match;
     const float len = dist(a, b);
-    if (len < 1) return 0;
-    const cv::Point2f along = (b - a) / len, across(-along.y, along.x);
+    if (len < 1) return match;
+    const cv::Point2f along = (b - a) / len, inward(-along.y, along.x);
     const int steps = std::max(8, static_cast<int>(len / 3));
-    float hits = 0;
     for (int s = 0; s <= steps; ++s) {
-        const cv::Point2f p = a + (b - a) * (static_cast<float>(s) / steps);
+        const float t = static_cast<float>(s) / steps;
+        const cv::Point2f p = a + (b - a) * t + inward * (bend * len * 4 * t * (1 - t));
+        const cv::Point2f in = p + inward * 6;
+        match.inside.push_back(f.colour.at<cv::Vec3b>(std::clamp(cvRound(in.y), 0, f.colour.rows - 1), std::clamp(cvRound(in.x), 0, f.colour.cols - 1)));
         if (onBorder(p, f.mask.size())) {
-            hits += static_cast<float>(kBorderSupport);
+            match.border += 1;
             continue;
         }
         for (int d = -2; d <= 2; ++d) {
-            const int x = cvRound(p.x + across.x * d), y = cvRound(p.y + across.y * d);
+            const int x = cvRound(p.x + inward.x * d), y = cvRound(p.y + inward.y * d);
             if (x < 0 || y < 0 || x >= f.mask.cols || y >= f.mask.rows || !f.mask.at<uchar>(y, x)) continue;
             const float gx = f.gx.at<float>(y, x), gy = f.gy.at<float>(y, x);
-            if (std::abs(gx * across.x + gy * across.y) < 0.9f * std::hypot(gx, gy)) continue;
-            // Paper continues on both sides of a ruled or folded line, but not across the edge of a page.
-            hits += static_cast<float>(1 - kStepShare + kStepShare * std::min(1.0, colourStep(f.colour, p, across * 6) / kStepFull));
+            if (std::abs(gx * inward.x + gy * inward.y) < 0.9f * std::hypot(gx, gy)) continue;
+            match.edge += 1;
+            match.step += std::min(1.f, colourStep(f.colour, p, inward * 6) / kStepFull);
             break;
         }
     }
-    return hits / (steps + 1);
+    for (float* share : {&match.edge, &match.step, &match.border}) *share /= static_cast<float>(steps + 1);
+    return match;
+}
+
+// Paper is seldom flat, so its sides may be slightly bent.
+SideMatch matchBentSide(const cv::Point2f& a, const cv::Point2f& b, const EdgeField& f) {
+    SideMatch best;
+    float most = -1;
+    for (const float bend : {0.f, -0.0135f, 0.0135f, -0.027f, 0.027f, -0.04f, 0.04f}) {
+        SideMatch match = matchSide(a, b, bend, f);
+        const float worth = match.support() - std::abs(bend);
+        if (worth <= most) continue;
+        most = worth;
+        best = std::move(match);
+    }
+    return best;
+}
+
+// 0 when the paper along all sides has one colour, up to 1 when other things lie inside the sides too.
+float unevenness(const std::vector<cv::Vec3b>& colours) {
+    std::array<float, 3> usual{};
+    std::vector<uchar> values(colours.size());
+    for (int c = 0; c < 3; ++c) {
+        std::transform(colours.begin(), colours.end(), values.begin(), [&](const cv::Vec3b& colour) { return colour[c]; });
+        std::nth_element(values.begin(), values.begin() + values.size() / 2, values.end());
+        usual[c] = values[values.size() / 2];
+    }
+    float sum = 0;
+    for (const auto& colour : colours) {
+        // Light falls off across a page, so lightness counts less than tint.
+        sum += std::min(1.f, std::hypot(0.7f * (colour[0] - usual[0]), colour[1] - usual[1], colour[2] - usual[2]) / 30);
+    }
+    return sum / static_cast<float>(colours.size());
 }
 
 // 1 when every corner is square, falling off as they skew.
@@ -215,7 +260,8 @@ void collectFromLines(const EdgeField& edges, std::vector<Quad>& found) {
     cv::HoughLinesP(edges.mask, segments, 1, CV_PI / 180, side / 8, side / 7.0, side / 40.0);
     const auto flat = sideCandidates(segments, size, true), upright = sideCandidates(segments, size, false);
     const auto inside = [&](cv::Point2f& p) {
-        const float slack = side * 0.02f;
+        // A corner may lie just outside the photo.
+        const float slack = side * 0.1f;
         if (p.x < -slack || p.y < -slack || p.x > size.width - 1 + slack || p.y > size.height - 1 + slack) return false;
         p.x = std::clamp(p.x, 0.f, size.width - 1.f);
         p.y = std::clamp(p.y, 0.f, size.height - 1.f);
@@ -241,16 +287,80 @@ void collectFromLines(const EdgeField& edges, std::vector<Quad>& found) {
     }
 }
 
-float scoreQuad(const Quad& q, const EdgeField& edges) {
-    const float area = static_cast<float>(cv::contourArea(std::vector<cv::Point2f>(q.begin(), q.end())) / edges.mask.total());
-    float total = 0, worst = 1;
+struct PageScore {
+    float value;
+    float edge;  // how clearly the sides stand out
+};
+
+// The weights were fitted to drawn scenes: bent, cut off and pale pages in front of shelves, patterns and desks.
+PageScore scorePage(const Quad& q, const EdgeField& edges) {
+    const auto area = static_cast<float>(cv::contourArea(std::vector<cv::Point2f>(q.begin(), q.end())) / static_cast<double>(edges.mask.total()));
+    float edge = 0, step = 0, border = 0, weakest = 1;
+    std::vector<cv::Vec3b> inside;
     for (int i = 0; i < 4; ++i) {
-        const float s = sideSupport(q[i], q[(i + 1) % 4], edges);
-        total += s / 4;
-        worst = std::min(worst, s);
+        const SideMatch side = matchBentSide(q[i], q[(i + 1) % 4], edges);
+        edge += side.edge / 4;
+        step += side.step / 4;
+        border += side.border / 4;
+        weakest = std::min(weakest, side.support());
+        inside.insert(inside.end(), side.inside.begin(), side.inside.end());
     }
-    return static_cast<float>(kSupportShare * total + kWorstShare * worst + 0.1 * squareness(q) +
-                              (0.9 - kSupportShare - kWorstShare) * std::sqrt(area));
+    if (inside.empty()) return {0, 0};
+    return {0.55f * edge + 0.27f * weakest + 0.04f * border - 0.3f * unevenness(inside) + 0.63f * std::sqrt(area),
+            0.5f * edge + 0.5f * step + 0.4f * border};
+}
+
+// The best of [candidates] that shares three sides with [page] and whose side [i] lies further out than the page's,
+// or further in when [outwards] is false. [fits] gives how well a candidate suits, 0 when it does not.
+template <typename Fits>
+Quad withOtherEnd(const Quad& page, const std::vector<Quad>& candidates, const EdgeField& edges, bool outwards, Fits fits) {
+    const float near = static_cast<float>(std::max(edges.mask.cols, edges.mask.rows)) * 0.03f;
+    const float least = outwards ? near : near * 0.7f;
+    Quad best = page;
+    float most = 0;
+    for (const auto& c : candidates) {
+        for (int i = 0; i < 4; ++i) {
+            const int next = (i + 1) % 4, opposite = (i + 2) % 4, last = (i + 3) % 4;
+            if (dist(c[opposite], page[opposite]) > near || dist(c[last], page[last]) > near) continue;
+            const Quad& longer = outwards ? c : page;
+            const Quad& shorter = outwards ? page : c;
+            const float strip = dist(longer[i], longer[last]) - dist(shorter[i], shorter[last]);
+            const float otherStrip = dist(longer[next], longer[opposite]) - dist(shorter[next], shorter[opposite]);
+            if (strip < least || otherStrip < least || strip > dist(page[i], page[last]) * 0.35f) continue;
+            const auto alongStrip = [&](int corner, int base, float length) {
+                const cv::Point2f end = longer[corner];
+                return matchSide(end + (longer[base] - end) * (length / dist(end, longer[base])), end, 0, edges);
+            };
+            const float worth = fits(c, i, alongStrip(i, last, strip), alongStrip(next, opposite, otherStrip));
+            if (worth <= most) continue;
+            most = worth;
+            best = c;
+        }
+    }
+    return best;
+}
+
+// A coloured band along one side of a page ends in an edge of its own, which is then taken for the end of the page.
+// The page goes on when both neighbouring sides run on up to another clear edge.
+Quad withHeader(const Quad& page, const std::vector<Quad>& candidates, const EdgeField& edges) {
+    return withOtherEnd(page, candidates, edges, true, [&](const Quad& c, int i, const SideMatch& strip, const SideMatch& otherStrip) {
+        const int next = (i + 1) % 4, opposite = (i + 2) % 4, last = (i + 3) % 4;
+        const float end = matchBentSide(c[i], c[next], edges).edge;
+        if (std::min({strip.edge + strip.border, otherStrip.edge + otherStrip.border, end}) < kHeaderEdge) return 0.f;
+        return end + matchSide(c[last], c[i], 0, edges).support() + matchSide(c[next], c[opposite], 0, edges).support();
+    });
+}
+
+// The edge of a thing behind the page can be taken for its end. The neighbouring sides then stop before it.
+Quad withoutRim(const Quad& page, const std::vector<Quad>& candidates, const EdgeField& edges) {
+    return withOtherEnd(page, candidates, edges, false, [&](const Quad& c, int i, const SideMatch& strip, const SideMatch& otherStrip) {
+        const int next = (i + 1) % 4, opposite = (i + 2) % 4, last = (i + 3) % 4;
+        const float visible = 2 - strip.border - otherStrip.border;
+        if (visible < 0.5f || (strip.edge + otherStrip.edge) / visible > kRimEdge) return 0.f;
+        const float end = matchBentSide(c[i], c[next], edges).edge;
+        if (end < kPageEndEdge) return 0.f;
+        return end + matchBentSide(c[last], c[i], edges).support() + matchBentSide(c[next], c[opposite], edges).support();
+    });
 }
 
 // Small closing removes text but keeps large solid areas (photos, stamps, colour blocks), which would then be taken
@@ -725,18 +835,18 @@ Detection detectPage(const cv::Mat& bgr) {
     const float w = coarse.cols - 1.f, h = coarse.rows - 1.f;
     const Quad frame = {cv::Point2f(0, 0), cv::Point2f(w, 0), cv::Point2f(w, h), cv::Point2f(0, h)};
     Quad best = frame;
-    float score = scoreQuad(frame, edges);
+    PageScore found{0, 0};
     for (const auto& q : candidates) {
-        const float s = scoreQuad(q, edges);
-        if (s > score) {
-            score = s;
-            best = q;
-        }
+        const PageScore score = scorePage(q, edges);
+        if (score.value <= found.value) continue;
+        found = score;
+        best = q;
     }
-    if (best == frame) return {kFullFrame, 0};
+    if (found.edge < kLeastEdge) return {kFullFrame, 0};
+    best = withHeader(withoutRim(best, candidates, edges), candidates, edges);
     for (auto& p : best) p = {std::clamp(p.x / w, 0.f, 1.f), std::clamp(p.y / h, 0.f, 1.f)};
     if (liesOnWrittenPaper(small, best)) return {kFullFrame, 0};
-    return {best, std::min(score, 1.f)};
+    return {best, std::min(found.value, 1.f)};
 }
 
 cv::Mat flatten(const cv::Mat& bgr, const Quad& quad) {

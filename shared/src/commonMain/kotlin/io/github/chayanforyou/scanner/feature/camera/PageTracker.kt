@@ -6,6 +6,8 @@ import kotlin.math.hypot
 private const val STEADY_DISTANCE = 0.02f
 private const val STEADY_FRAMES = 6
 private const val FRAMES_TO_FORGET = 3
+private const val JUMP_DISTANCE = 0.04f
+private const val FRAMES_TO_DOUBT = 2
 
 /** Follows the page through the live frames and tells when it has been held still long enough to photograph. */
 data class PageTracker(
@@ -14,6 +16,8 @@ data class PageTracker(
     private val steadyFrames: Int = 0,
     private val missedFrames: Int = 0,
     private val waitingForMovement: Boolean = false,
+    private val doubted: Quad? = null,
+    private val doubtedFrames: Int = 0,
 ) {
     val readyToCapture: Boolean get() = !waitingForMovement && steadyFrames >= STEADY_FRAMES
 
@@ -28,6 +32,12 @@ data class PageTracker(
                 missedFrames = missed,
                 waitingForMovement = waitingForMovement && missed < FRAMES_TO_FORGET,
             )
+        }
+        // Detection can waver between two readings of a page, so a jump counts once the next frame agrees or moves on too.
+        val jumps = outline != null && outline.distanceTo(quad) > JUMP_DISTANCE
+        val confirmed = doubted != null && doubted.distanceTo(quad) < JUMP_DISTANCE
+        if (jumps && !confirmed && doubtedFrames < FRAMES_TO_DOUBT) {
+            return copy(frameAspect = aspect, missedFrames = 0, doubted = quad, doubtedFrames = doubtedFrames + 1)
         }
         val still = outline != null && outline.distanceTo(quad) < STEADY_DISTANCE
         return PageTracker(
