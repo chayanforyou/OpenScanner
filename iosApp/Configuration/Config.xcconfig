@@ -4,7 +4,7 @@ PRODUCT_NAME=OpenScanner
 PRODUCT_BUNDLE_IDENTIFIER=io.github.chayanforyou.scanner
 
 CURRENT_PROJECT_VERSION=1
-MARKETING_VERSION=1.1.0
+MARKETING_VERSION=1.2.0
 
 // OpenCV, fetched by scripts/fetch-opencv-ios.sh as part of the Gradle build.
 FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]=$(inherited) "$(SRCROOT)/../third_party/opencv-ios/iphoneos"
