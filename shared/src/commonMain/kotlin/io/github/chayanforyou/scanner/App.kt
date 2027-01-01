@@ -2,6 +2,10 @@ package io.github.chayanforyou.scanner
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -184,6 +188,9 @@ private fun NavBackStackEntry.OnFilesPicked(action: (List<String>) -> Unit) {
 }
 
 private const val SPLASH_FADE_MILLIS = 200
+private const val SCREEN_SLIDE_MILLIS = 250
+private const val SCREEN_FADE_MILLIS = 150
+private const val SCREEN_SLIDE_PART = 10
 
 @Composable
 fun App() {
@@ -252,7 +259,13 @@ private fun MainScreens() {
     fun NavBackStackEntry.importImages(returnsFiles: Boolean = false) = once { nav.navigate(SelectPhotoRoute(returnsFiles)) }
     fun NavBackStackEntry.importFiles(returnsFiles: Boolean = false) = once { nav.navigate(ImportFilesRoute(returnsFiles)) }
 
-    NavHost(nav, HomeRoute, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    NavHost(
+        nav, HomeRoute, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        enterTransition = { slideInHorizontally(tween(SCREEN_SLIDE_MILLIS)) { it / SCREEN_SLIDE_PART } + fadeIn(tween(SCREEN_FADE_MILLIS)) },
+        exitTransition = { slideOutHorizontally(tween(SCREEN_SLIDE_MILLIS)) { -it / SCREEN_SLIDE_PART } },
+        popEnterTransition = { slideInHorizontally(tween(SCREEN_SLIDE_MILLIS)) { -it / SCREEN_SLIDE_PART } },
+        popExitTransition = { slideOutHorizontally(tween(SCREEN_SLIDE_MILLIS)) { it / SCREEN_SLIDE_PART } + fadeOut(tween(SCREEN_FADE_MILLIS)) },
+    ) {
         composable<HomeRoute> { entry ->
             val viewModel = koinViewModel<DocumentsViewModel> { parametersOf(null) }
             entry.OnFilesPicked { viewModel.send(DocumentsEvent.ImagesPicked(it)) }
