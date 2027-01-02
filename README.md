@@ -32,6 +32,15 @@ easy to read. Save it, edit it or share it, all without an internet connection.
 
 <a href="https://github.com/chayanforyou/OpenScanner/releases/latest"><img src="assets/get-it-on-github.svg" alt="Get it on GitHub" width="200"></a>
 
+> [!IMPORTANT]
+> **Updating on Android from version 1.3.0 or older?** Version 1.4.0 and newer cannot be installed over it.
+>
+> 1. Save or share the documents you want to keep. Uninstalling deletes every scan in the app.
+> 2. Uninstall the old version.
+> 3. Install the new version.
+>
+> You only need to do this once. Later updates install as usual.
+
 ## Features
 
 - **Scan** papers, ID cards and books. The camera finds the page and can take the photo for you
