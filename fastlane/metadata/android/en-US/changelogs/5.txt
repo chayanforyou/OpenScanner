@@ -1,2 +1,3 @@
+- Take photos with the volume buttons
 - Turn the camera sound on or off in the camera settings
 - Coming from 1.3 or older? Uninstall it first, then install this one. Uninstalling deletes your scans, so save the ones you need first

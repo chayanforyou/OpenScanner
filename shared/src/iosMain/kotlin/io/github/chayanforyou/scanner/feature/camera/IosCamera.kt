@@ -11,6 +11,8 @@ import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.AVFoundation.*
+import platform.AVKit.AVCaptureEventInteraction
+import platform.AVKit.AVCaptureEventPhase
 import platform.CoreFoundation.CFRetain
 import platform.CoreGraphics.CGRectZero
 import platform.CoreMedia.CMSampleBufferGetImageBuffer
@@ -36,6 +38,8 @@ import platform.UIKit.UIInterfaceOrientationLandscapeLeft
 import platform.UIKit.UIInterfaceOrientationLandscapeRight
 import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
 import platform.UIKit.UIView
+import platform.UIKit.addInteraction
+import platform.UIKit.removeInteraction
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
@@ -72,6 +76,15 @@ internal class IosCamera private constructor(
     override val photoSizes: List<PhotoSize>
 
     val view: UIView = PreviewView(AVCaptureVideoPreviewLayer(session = session), frameOutput)
+
+    // Only there while the camera runs: it holds the camera, which would otherwise never be freed.
+    private var volumeButtons: AVCaptureEventInteraction? = null
+
+    var onVolumeButton: (() -> Unit)? = null
+        set(value) {
+            field = value
+            volumeButtons?.enabled = value != null
+        }
 
     init {
         session.beginConfiguration()
@@ -110,6 +123,12 @@ internal class IosCamera private constructor(
     }
 
     fun start() {
+        val buttons = AVCaptureEventInteraction { event ->
+            if (event?.phase == AVCaptureEventPhase.AVCaptureEventPhaseBegan) onVolumeButton?.invoke()
+        }
+        buttons.enabled = onVolumeButton != null
+        view.addInteraction(buttons)
+        volumeButtons = buttons
         UIDevice.currentDevice.beginGeneratingDeviceOrientationNotifications()
         dispatch_async(sessionQueue) {
             session.startRunning()
@@ -119,6 +138,8 @@ internal class IosCamera private constructor(
     }
 
     fun stop() {
+        volumeButtons?.let(view::removeInteraction)
+        volumeButtons = null
         UIDevice.currentDevice.endGeneratingDeviceOrientationNotifications()
         frameOutput.setSampleBufferDelegate(null, null)
         dispatch_async(sessionQueue) { session.stopRunning() }
