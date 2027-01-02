@@ -105,7 +105,7 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
         }
     }
     if (state.working) BusyOverlay(state.progressText())
-    if (sharing.isNotEmpty()) ShareViaSheet(sharing, state.recentApps, { send(ExportEvent.SharedTo(it)) }) { sharing = emptyList() }
+    if (sharing.isNotEmpty()) ShareViaSheet(sharing, state.recentApps, state.saveFolder, { send(ExportEvent.SharedTo(it)) }) { sharing = emptyList() }
 }
 
 internal fun ExportQuality.note() = when (this) {

@@ -57,7 +57,9 @@ import io.github.chayanforyou.scanner.core.ui.rememberFileDelivery
 import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.core.ui.rememberTextSharer
 import io.github.chayanforyou.scanner.domain.model.Destination
+import io.github.chayanforyou.scanner.domain.model.ExportedFile
 import io.github.chayanforyou.scanner.domain.usecase.TextFormat
+import io.github.chayanforyou.scanner.feature.export.ShareViaSheet
 import kotlinx.coroutines.launch
 
 private enum class Panel { Proofread, Languages, Word, Share, Discard, DiscardReading }
@@ -68,7 +70,8 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, newScan: Boolean, onSa
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = rememberMessages(viewModel)
-    val deliver = rememberFileDelivery(snackbar)
+    var sharing by remember { mutableStateOf(emptyList<ExportedFile>()) }
+    val deliver = rememberFileDelivery(snackbar, onShare = { sharing = it })
     val shareText = rememberTextSharer()
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -161,6 +164,7 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, newScan: Boolean, onSa
         Panel.DiscardReading -> ConfirmDialog("Prompt", "Are you sure you want to discard the recognition results?", "OK", onClose, dismiss, destructive = false)
         null -> Unit
     }
+    if (sharing.isNotEmpty()) ShareViaSheet(sharing, state.recentApps, state.saveFolder, { send(TextEvent.SharedTo(it)) }) { sharing = emptyList() }
     state.progress?.let { ReadingOverlay(it, onCancel = { send(TextEvent.ReadingStopped) }) }
 }
 

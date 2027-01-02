@@ -89,7 +89,7 @@ fun PdfShareScreen(viewModel: ExportViewModel, onPreferences: () -> Unit, onBack
         }
     }
     if (state.working) BusyOverlay(state.progressText())
-    if (flow.files.isNotEmpty()) ShareViaSheet(flow.files, state.recentApps, flow::rememberSharedTo) { flow.files = emptyList() }
+    if (flow.files.isNotEmpty()) ShareViaSheet(flow.files, state.recentApps, state.saveFolder, flow::rememberSharedTo) { flow.files = emptyList() }
 }
 
 @Composable

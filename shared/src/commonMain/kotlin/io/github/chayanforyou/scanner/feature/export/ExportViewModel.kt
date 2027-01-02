@@ -28,6 +28,7 @@ data class ExportState(
     val format: ExportFormat = ExportFormat.Pdf,
     val pageSize: PageSize = PageSize.A4,
     val quality: ExportQuality = ExportQuality.High,
+    val saveFolder: String? = null,
     val working: Boolean = false,
     val done: Int = 0,
     val recentApps: List<String> = emptyList(),
@@ -80,7 +81,9 @@ class ExportViewModel(
     private val exportDocument: ExportDocument,
     private val saveLongImage: SaveLongImage,
 ) : MviViewModel<ExportState, ExportEvent, ExportEffect>(
-    settings.settings.value.let { ExportState(format = format, pageSize = it.pageSize, quality = quality ?: it.quality, recentApps = it.recentShareApps) },
+    settings.settings.value.let {
+        ExportState(format = format, pageSize = it.pageSize, quality = quality ?: it.quality, saveFolder = it.saveFolder, recentApps = it.recentShareApps)
+    },
     ::reduceExport,
 ) {
     val longImageTitle: String = saveLongImage.newTitle()

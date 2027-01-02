@@ -52,9 +52,19 @@ class Picture(val path: String, val fileName: String)
 @Composable
 expect fun rememberGallerySaver(onResult: (saved: Boolean) -> Unit): (List<Picture>) -> Unit
 
-/** Puts copies in a folder of the app among the downloads, or where the user chooses on systems that have no such place. Nothing is reported when cancelled. */
+/** [usual] says where files go without a chosen folder, [chosen] is the name of that folder. */
+class SaveFolder(val usual: String, val chosen: String?, val choose: () -> Unit)
+
+/** Lets the user choose the folder for [rememberLocalSaver]. [folder] is the address of the present one. Null on iOS, which asks for a place each time. */
 @Composable
-expect fun rememberDownloadSaver(onResult: (saved: Boolean) -> Unit): (paths: List<String>, mimeType: String) -> Unit
+expect fun rememberSaveFolder(folder: String?, onChosen: (folder: String) -> Unit): SaveFolder?
+
+/**
+ * Puts copies in [folder]. Without one they go to a folder of the app among the downloads, or where the user chooses on systems
+ * that have no such place. Nothing is reported when cancelled.
+ */
+@Composable
+expect fun rememberLocalSaver(folder: String?, onResult: (saved: Boolean) -> Unit): (paths: List<String>, mimeType: String) -> Unit
 
 /** Lets the user choose where to keep copies. [onResult] gets null when cancelled. */
 @Composable

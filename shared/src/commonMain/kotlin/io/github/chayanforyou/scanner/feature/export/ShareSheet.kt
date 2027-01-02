@@ -43,8 +43,8 @@ import io.github.chayanforyou.scanner.core.ui.SheetAction
 import io.github.chayanforyou.scanner.core.ui.SheetDivider
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.picturesOf
-import io.github.chayanforyou.scanner.core.ui.rememberDownloadSaver
 import io.github.chayanforyou.scanner.core.ui.rememberGallerySaver
+import io.github.chayanforyou.scanner.core.ui.rememberLocalSaver
 import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.domain.model.Destination
 import io.github.chayanforyou.scanner.domain.model.ExportFormat
@@ -63,20 +63,20 @@ fun ShareSheet(viewModel: ExportViewModel, onSharePdf: () -> Unit, onShareWord: 
     val saveToGallery = rememberGallerySaver { done ->
         if (done) saved = true else scope.launch { snackbar.showSnackbar("The pages could not be saved. Check free storage and photo access.") }
     }
-    val saveToDownloads = rememberDownloadSaver { done ->
-        if (done) saved = true else scope.launch { snackbar.showSnackbar("The PDF could not be saved. Check free storage.") }
+    val saveToLocal = rememberLocalSaver(state.saveFolder) { done ->
+        if (done) saved = true else scope.launch { snackbar.showSnackbar(NOT_SAVED) }
     }
     var renaming by remember { mutableStateOf(false) }
 
     OnEffects(viewModel) { effect ->
         if (effect is ExportEffect.Deliver) {
-            if (effect.destination == Destination.Save) saveToDownloads(effect.files.map(ExportedFile::path), effect.files.first().mimeType)
+            if (effect.destination == Destination.Save) saveToLocal(effect.files.map(ExportedFile::path), effect.files.first().mimeType)
             else if (flow.deliver(effect.files)) onDismiss()
         }
     }
 
     if (saved) return SavedNotice(onDismiss)
-    if (flow.files.isNotEmpty()) return ShareViaSheet(flow.files, state.recentApps, flow::rememberSharedTo, onDismiss)
+    if (flow.files.isNotEmpty()) return ShareViaSheet(flow.files, state.recentApps, state.saveFolder, flow::rememberSharedTo, onDismiss)
     AppSheet(
         state.document?.title.orEmpty(), onDismiss, opensFully = true, bodyColor = scheme.background,
         onRename = { renaming = true }, snackbar = snackbar,
@@ -94,7 +94,7 @@ fun ShareSheet(viewModel: ExportViewModel, onSharePdf: () -> Unit, onShareWord: 
                     SheetAction(AppIcons.ToWord, "Share as Word") { closeThen(onShareWord) },
                     SheetAction(AppIcons.Images, "Share as Images") { flow.start(ExportFormat.Jpeg) },
                     SheetAction(AppIcons.LongImage, "Share as Long Image") { closeThen(onShareLongImage) },
-                    SheetAction(AppIcons.Folder, "Save to Local") { flow.start(ExportFormat.Pdf, destination = Destination.Save) },
+                    SheetAction(AppIcons.Folder, SAVE_TO_LOCAL) { flow.start(ExportFormat.Pdf, destination = Destination.Save) },
                     SheetAction(AppIcons.Save, "Save to Gallery") { saveToGallery(picturesOf(state.document?.title.orEmpty(), state.pages)) },
                 ).forEachIndexed { index, action ->
                     if (index > 0) SheetDivider(18.dp)

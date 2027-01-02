@@ -136,6 +136,8 @@ data class AppSettings(
     val defaultFilter: ScanFilter = ScanFilter.Magic,
     val pageSize: PageSize = PageSize.A4,
     val quality: ExportQuality = ExportQuality.High,
+    /** The address of the folder for Save to Local. Null until one was chosen. */
+    val saveFolder: String? = null,
     val autoCrop: Boolean = true,
     val gridLayout: Boolean = false,
     val sort: DocumentSort = DocumentSort.UpdatedNewest,

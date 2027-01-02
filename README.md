@@ -51,7 +51,7 @@ easy to read. Save it, edit it or share it, all without an internet connection.
 - **Edit** pages: sign, draw, erase, add or change text, and add a watermark
 - **Manage PDFs**: merge, compress, reorder or extract pages, and turn them into images
 - **Stay organised** with folders, tags, search and sorting
-- **Share** as PDF, Word, images or one long image, or save to your gallery or Downloads folder
+- **Share** as PDF, Word, images or one long image, or save to your gallery or a folder you choose
 - **Light and dark** themes that follow your phone
 
 ## Privacy
