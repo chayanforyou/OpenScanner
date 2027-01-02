@@ -83,6 +83,7 @@ import org.koin.core.parameter.parametersOf
 
 private const val NEW_PAGES = "newPages"
 private const val PICKED_FILES = "pickedFiles"
+private const val SHOWS_FILES = "showsFiles"
 
 private val enumArguments = mapOf(enumArgument<ScanMode>(), enumArgument<MarkupTool>(), enumArgument<ExportFormat>(), enumArgument<PdfTool>())
 
@@ -109,7 +110,7 @@ private data class CameraRoute(
 private data class SelectPhotoRoute(val returnsFiles: Boolean = false)
 
 @Serializable
-private data class ImportFilesRoute(val returnsFiles: Boolean = false)
+private data class ImportFilesRoute(val returnsFiles: Boolean = false, val separately: Boolean = false)
 
 @Serializable
 private data class CropRoute(val pageId: String, val afterImport: Boolean = false)
@@ -235,29 +236,33 @@ private fun MainScreens() {
     }
 
     val pageImports = koinInject<PageImports>()
+    LaunchedEffect(pageImports) { pageImports.messages.collect(messagesForNextScreen::send) }
     val scope = rememberCoroutineScope()
     var opening by remember { mutableStateOf(false) }
     var sharedDocument by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun NavBackStackEntry.share(documentId: String) = once { sharedDocument = documentId }
 
-    fun openImport(entry: NavBackStackEntry, files: List<String>, folderId: String?, closesCamera: Boolean, otherwise: () -> Unit) {
+    fun openImport(entry: NavBackStackEntry, files: List<String>, folderId: String?, closesCamera: Boolean, separately: Boolean, otherwise: () -> Unit) {
         if (opening) return
         opening = true
         scope.launch {
             try {
-                val import = attempt({ pageImports.start(files, folderId) }) { null } ?: return@launch otherwise()
+                val import = attempt({ pageImports.start(files, folderId, separately) }) { null } ?: return@launch otherwise()
                 back(entry)
                 if (closesCamera) nav.popBackStack<CameraRoute>(inclusive = true)
-                nav.navigate(DocumentRoute(import.documentId, import.asGrid))
+                if (import.documentId != null) nav.navigate(DocumentRoute(import.documentId, import.asGrid)) else {
+                    nav.currentBackStackEntry?.savedStateHandle?.set(SHOWS_FILES, true)
+                    messagesForNextScreen.trySend("Importing ${files.size} files")
+                }
             } finally {
                 opening = false
             }
         }
     }
 
-    /** Several files or a PDF for a new document open as its pages at once; the screen below handles all else. */
-    fun returnFiles(entry: NavBackStackEntry, files: List<String>, returnsFiles: Boolean) {
+    /** Several files or a PDF for a new document open as its pages at once, [separately] imported PDFs lead to the list; the screen below handles all else. */
+    fun returnFiles(entry: NavBackStackEntry, files: List<String>, returnsFiles: Boolean, separately: Boolean = false) {
         val below = nav.previousBackStackEntry ?: return
         val folder = if (below.destination.hasRoute<FolderRoute>()) below.toRoute<FolderRoute>() else null
         val camera = if (below.destination.hasRoute<CameraRoute>()) below.toRoute<CameraRoute>() else null
@@ -266,7 +271,7 @@ private fun MainScreens() {
             below.savedStateHandle[PICKED_FILES] = files
             back(entry)
         }
-        if (opensPages) openImport(entry, files, folder?.folderId ?: camera?.folderId, closesCamera = camera != null, otherwise = ::handDown)
+        if (opensPages) openImport(entry, files, folder?.folderId ?: camera?.folderId, closesCamera = camera != null, separately, otherwise = ::handDown)
         else handDown()
     }
 
@@ -276,14 +281,18 @@ private fun MainScreens() {
     @Composable
     fun Documents(entry: NavBackStackEntry, folderId: String?) {
         val viewModel = koinViewModel<DocumentsViewModel> { parametersOf(folderId) }
+        val showsFiles by entry.savedStateHandle.getStateFlow(SHOWS_FILES, false).collectAsStateWithLifecycle()
         entry.OnFilesPicked { viewModel.send(DocumentsEvent.ImagesPicked(it)) }
         DocumentsScreen(
             viewModel,
+            showsFiles,
+            onFilesShown = { entry.savedStateHandle[SHOWS_FILES] = false },
             onOpenDocument = { entry.open(DocumentRoute(it)) },
             onOpenFolder = { entry.open(FolderRoute(it)) },
             onOpenCamera = { entry.open(CameraRoute(folderId = folderId, mode = it)) },
             onImportImages = { entry.importImages() },
             onImportFiles = { entry.importFiles() },
+            onImportSeparately = { entry.open(ImportFilesRoute(separately = true)) },
             onReviewPages = { documentId, pageIds, notice ->
                 nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true))
                 notice?.let(messagesForNextScreen::trySend)
@@ -346,9 +355,9 @@ private fun MainScreens() {
             SelectPhotoScreen(koinViewModel(), onImport = { returnFiles(entry, it, returnsFiles) }, onBack = { back(entry) })
         }
         composable<ImportFilesRoute> { entry ->
-            val returnsFiles = entry.toRoute<ImportFilesRoute>().returnsFiles
-            entry.OnFilesPicked { returnFiles(entry, it, returnsFiles) }
-            ImportFilesScreen(onPicked = { returnFiles(entry, it, returnsFiles) }, onOpenPhotos = { entry.importImages(returnsFiles) }, onBack = { back(entry) })
+            val (returnsFiles, separately) = entry.toRoute<ImportFilesRoute>()
+            entry.OnFilesPicked { returnFiles(entry, it, returnsFiles, separately) }
+            ImportFilesScreen(separately, onPicked = { returnFiles(entry, it, returnsFiles, separately) }, onOpenPhotos = { entry.importImages(returnsFiles) }, onBack = { back(entry) })
         }
         composable<CropRoute> { entry ->
             val route = entry.toRoute<CropRoute>()

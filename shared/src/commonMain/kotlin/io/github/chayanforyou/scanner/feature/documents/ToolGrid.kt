@@ -47,6 +47,7 @@ internal class ToolCatalog(
     openCamera: (ScanMode) -> Unit,
     importImages: () -> Unit,
     importFiles: () -> Unit,
+    importSeparately: () -> Unit,
     openPdfTools: () -> Unit,
     openPdfTool: (PdfTool) -> Unit,
     createFolder: () -> Unit,
@@ -56,6 +57,7 @@ internal class ToolCatalog(
     private val extractText = ToolItem(ToolIcons.ExtractText, "Extract Text") { openCamera(ScanMode.Text) }
     private val book = ToolItem(ToolIcons.Book, "Book") { openCamera(ScanMode.Book) }
     private val importFiles = ToolItem(ToolIcons.ImportFiles, "Import Files", Palette.ToolBlue, onClick = importFiles)
+    private val importSeparately = ToolItem(ToolIcons.ImportSeparately, "Import Separately", Palette.ToolBlue, onClick = importSeparately)
     private val importImages = ToolItem(ToolIcons.ImportPictures, "Import Images", onClick = importImages)
 
     val home = listOf(
@@ -69,7 +71,7 @@ internal class ToolCatalog(
         ToolItem(ToolIcons.All, "All", onClick = showAllTools),
     )
     val files = listOf(this.importFiles, this.importImages, ToolItem(ToolIcons.CreateFolder, "Create Folder", Palette.ToolBlue, onClick = createFolder))
-    val sections = listOf("Scan" to listOf(idCards, extractText, book), "Import" to listOf(this.importImages, this.importFiles)) + pdfToolSections(openPdfTool)
+    val sections = listOf("Scan" to listOf(idCards, extractText, book), "Import" to listOf(this.importImages, this.importFiles, this.importSeparately)) + pdfToolSections(openPdfTool)
 }
 
 internal enum class ToolGridStyle(val columnGap: Dp, val rowGap: Dp, val tintedCircles: Boolean) {

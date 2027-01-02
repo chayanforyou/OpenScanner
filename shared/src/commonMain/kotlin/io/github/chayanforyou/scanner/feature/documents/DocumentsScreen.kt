@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,11 +64,14 @@ private enum class Sheet { NewFolder, NewFolderForSelection, RenameFolder, Delet
 @Composable
 fun DocumentsScreen(
     viewModel: DocumentsViewModel,
+    showsFiles: Boolean,
+    onFilesShown: () -> Unit,
     onOpenDocument: (String) -> Unit,
     onOpenFolder: (String) -> Unit,
     onOpenCamera: (ScanMode) -> Unit,
     onImportImages: () -> Unit,
     onImportFiles: () -> Unit,
+    onImportSeparately: () -> Unit,
     onReviewPages: (documentId: String, pageIds: List<String>, notice: String?) -> Unit,
     onExportDocument: (String) -> Unit,
     onPdfTools: () -> Unit,
@@ -85,6 +89,12 @@ fun DocumentsScreen(
     var importFilesTile by remember { mutableStateOf<Rect?>(null) }
     var scanButtonPlace by remember { mutableStateOf<Rect?>(null) }
 
+    LaunchedEffect(showsFiles) {
+        if (showsFiles) {
+            tab = MainTab.Files
+            onFilesShown()
+        }
+    }
     OnEffects(viewModel) { effect ->
         when (effect) {
             is DocumentsEffect.ReviewPages -> onReviewPages(effect.documentId, effect.pageIds, effect.notice)
@@ -96,8 +106,8 @@ fun DocumentsScreen(
         if (state.selecting) send(DocumentsEvent.SelectionToggled(doc.id)) else onOpenDocument(doc.id)
     }
     val isMain = onBack == null
-    val tools = remember(onOpenCamera, onImportImages, onImportFiles) {
-        ToolCatalog(onOpenCamera, onImportImages, onImportFiles, onPdfTools, onPdfTool, { sheet = Sheet.NewFolder }, { tab = MainTab.Tools })
+    val tools = remember(onOpenCamera, onImportImages, onImportFiles, onImportSeparately) {
+        ToolCatalog(onOpenCamera, onImportImages, onImportFiles, onImportSeparately, onPdfTools, onPdfTool, { sheet = Sheet.NewFolder }, { tab = MainTab.Tools })
     }
 
     BackAction(enabled = state.selecting) { send(DocumentsEvent.SelectionCleared) }
