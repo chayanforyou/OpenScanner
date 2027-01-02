@@ -66,11 +66,15 @@ jobs:
             printf 'keyAlias=%s\n' "${KEY_ALIAS//\\/\\\\}"
             printf 'keyPassword=%s\n' "${KEY_PASSWORD//\\/\\\\}"
           } > keystore.properties
-      - name: Build the APK
+      # The one for every processor first, then a smaller one for each.
+      - name: Build the APKs
         run: |
-          ./gradlew :androidApp:assembleRelease --no-configuration-cache -PappVersion="$VERSION"
-          cp "androidApp/build/outputs/apk/release/OpenScanner-$VERSION-release.apk" "OpenScanner-$VERSION.apk"
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify "OpenScanner-$VERSION.apk"
+          for abi in "" arm64-v8a armeabi-v7a x86_64; do
+            apk="OpenScanner-$VERSION${abi:+-$abi}.apk"
+            ./gradlew :androidApp:assembleRelease --no-configuration-cache -PappVersion="$VERSION" ${abi:+-PappAbi="$abi"}
+            cp "androidApp/build/outputs/apk/release/OpenScanner-$VERSION-release.apk" "$apk"
+            "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify "$apk"
+          done
       - name: Remove the signing key
         if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/release.jks"
@@ -125,5 +129,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}
         run: |
-          gh release create "v$VERSION" "OpenScanner-$VERSION.apk" "OpenScanner-$VERSION.ipa" \
+          gh release create "v$VERSION" "OpenScanner-$VERSION"*.apk "OpenScanner-$VERSION.ipa" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes "$(printf '%b' "$NOTES")" --latest
