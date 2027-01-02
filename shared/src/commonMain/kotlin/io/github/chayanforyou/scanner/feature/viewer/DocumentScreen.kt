@@ -66,8 +66,10 @@ import io.github.chayanforyou.scanner.core.ui.tagEdge
 import io.github.chayanforyou.scanner.core.ui.tagInk
 import io.github.chayanforyou.scanner.core.ui.tagLabel
 import io.github.chayanforyou.scanner.domain.model.Page
+import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
 import io.github.chayanforyou.scanner.domain.usecase.WaitingPage
 import io.github.chayanforyou.scanner.feature.guide.EditTextGuide
+import org.koin.compose.koinInject
 
 private enum class PageLayout(val columns: Int) { List(1), Grid(2) }
 
@@ -92,7 +94,8 @@ fun DocumentScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     val snackbar = rememberMessages(viewModel)
-    var layout by rememberSaveable { mutableStateOf(if (startsAsGrid) PageLayout.Grid else PageLayout.List) }
+    val settings = koinInject<SettingsRepository>()
+    var layout by rememberSaveable { mutableStateOf(if (startsAsGrid || settings.settings.value.pageGrid) PageLayout.Grid else PageLayout.List) }
     var dialog by remember { mutableStateOf<DocumentDialog?>(null) }
     var saved by remember { mutableStateOf(false) }
     val saveToGallery = rememberGallerySaver { done -> if (done) saved = true else send(ViewerEvent.SavingPageFailed) }
@@ -106,7 +109,10 @@ fun DocumentScreen(
                 AppIconButton(
                     if (layout == PageLayout.List) AppIcons.Grid else AppIcons.PageList,
                     if (layout == PageLayout.List) "Show as grid" else "Show as list",
-                    { layout = if (layout == PageLayout.List) PageLayout.Grid else PageLayout.List },
+                    {
+                        layout = if (layout == PageLayout.List) PageLayout.Grid else PageLayout.List
+                        settings.update { it.copy(pageGrid = layout == PageLayout.Grid) }
+                    },
                     Modifier.size(40.dp),
                 )
                 AppIconButton(AppIcons.More, "More", { dialog = DocumentDialog.More }, Modifier.size(40.dp))

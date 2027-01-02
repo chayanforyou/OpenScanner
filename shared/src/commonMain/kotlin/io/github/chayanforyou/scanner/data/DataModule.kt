@@ -1,5 +1,8 @@
 package io.github.chayanforyou.scanner.data
 
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.room3.RoomDatabase
 import io.github.chayanforyou.scanner.core.common.formatNewDocumentTitle
 import io.github.chayanforyou.scanner.core.ui.MakeMarkFills
@@ -22,6 +25,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import okio.FileSystem
+import okio.Path.Companion.toPath
 import okio.SYSTEM
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -56,5 +60,8 @@ val dataModule = module {
     single { MakeMarkFills(get(), get()) }
     single { MatchLetters(get(), get()) }
     single<SheetPainter> { ComposeSheetPainter(get(), get()) }
-    single<SettingsRepository> { RoomSettingsRepository(get()) }
+    single {
+        PreferenceDataStoreFactory.createWithPath(ReplaceFileCorruptionHandler { emptyPreferences() }) { get<StorageRoots>().files.toPath() / SETTINGS_FILE }
+    }
+    single<SettingsRepository> { DataStoreSettingsRepository(get()) }
 }

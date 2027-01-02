@@ -81,6 +81,7 @@ import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.photoSizeName
 import io.github.chayanforyou.scanner.core.ui.photoSizeSides
 import io.github.chayanforyou.scanner.domain.model.AppSettings
+import io.github.chayanforyou.scanner.domain.model.FlashMode
 import io.github.chayanforyou.scanner.domain.model.PhotoSize
 import io.github.chayanforyou.scanner.domain.model.ScanFilter
 import kotlin.math.abs
@@ -129,7 +130,10 @@ internal fun CameraMenus(
     if (open == null) return
     Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close", onClick = onClose)) {
         when (open) {
-            CameraMenu.Flash -> FlashMenu(state.flash) { send(CameraEvent.FlashSelected(it)); onClose() }
+            CameraMenu.Flash -> FlashMenu(state.settings.flash) {
+                send(CameraEvent.SettingsChanged(state.settings.copy(flash = it)))
+                onClose()
+            }
             CameraMenu.Filter -> FilterMenu(state.settings.defaultFilter) {
                 send(CameraEvent.SettingsChanged(state.settings.copy(defaultFilter = it.filter)))
                 onClose()
@@ -288,7 +292,7 @@ internal class ShutterActions(
     val onImportImages: () -> Unit,
     val onImportFiles: () -> Unit,
     val onMode: (ScanMode) -> Unit,
-    val onUnavailable: (toolName: String) -> Unit,
+    val onAllFeatures: () -> Unit,
 )
 
 @Composable
@@ -299,7 +303,7 @@ internal fun ShutterPanel(state: CameraState, shutterEnabled: Boolean, actions: 
             Row(Modifier.weight(1f), Arrangement.Center) {
                 when {
                     state.choosing -> ToolButton(
-                        AppIcons.AllFeatures, "All Features", { actions.onUnavailable("All Features") }, (if (state.scanMode.importsFiles) ToolSlot else Modifier).width(72.dp), tint = Palette.White,
+                        AppIcons.AllFeatures, "All Features", actions.onAllFeatures, (if (state.scanMode.importsFiles) ToolSlot else Modifier).width(72.dp), tint = Palette.White,
                     )
                     state.collecting || state.copyingCard -> AppIconButton(AppIcons.Undo, "Discard scans", actions.onDiscardBatch, enabled = !state.busy)
                 }

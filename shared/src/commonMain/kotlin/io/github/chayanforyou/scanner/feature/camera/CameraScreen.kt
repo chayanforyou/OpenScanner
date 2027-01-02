@@ -43,8 +43,9 @@ import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.rememberMessages
-import io.github.chayanforyou.scanner.core.ui.rememberUnavailableNotice
+import io.github.chayanforyou.scanner.domain.model.BookSpread
 import io.github.chayanforyou.scanner.domain.model.BorderHabit
+import io.github.chayanforyou.scanner.domain.model.CaptureMode
 import io.github.chayanforyou.scanner.feature.crop.CropCanvas
 import kotlinx.coroutines.launch
 
@@ -66,15 +67,17 @@ fun CameraScreen(
     val returnsFiles = state.scanMode != ScanMode.Document
     val send = viewModel::send
     val snackbar = rememberMessages(viewModel)
-    val announceUnavailable = rememberUnavailableNotice(snackbar)
     val access = rememberCameraAccess()
     var camera by remember { mutableStateOf<PhotoCamera?>(null) }
     var cameraMissing by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<CameraMenu?>(null) }
+    val statusBarRoom = lastStatusBarHeight()
+    var showsAllFeatures by remember { mutableStateOf(false) }
     var choosingHabit by remember { mutableStateOf(false) }
     var aligned by rememberSaveable { mutableStateOf(false) }
     var confirmingDiscard by remember { mutableStateOf(false) }
     val currentCamera by rememberUpdatedState(camera)
+    val chooseMode = { mode: ScanMode -> aligned = true; send(CameraEvent.ScanModeSelected(mode)) }
     val leave = { if (state.photos.isEmpty()) onBack() else confirmingDiscard = true }
 
     val sheet = state.sheet.takeIf { state.showsSheet }
@@ -101,14 +104,14 @@ fun CameraScreen(
         if (sheet != null) CardSheetScreen(sheet, state.card, send) { if (!state.capturing && state.importing == null) leave() }
         else Surface(Modifier.fillMaxSize(), color = Palette.Black, contentColor = Palette.White) {
             BoxWithConstraints(Modifier.navigationBarsPadding()) {
-                val topHeight = lastStatusBarHeight() + TopBarHeight
+                val topHeight = statusBarRoom + TopBarHeight
                 val room = maxHeight - topHeight
                 val photoHeight = min(maxWidth / PHOTO_RATIO, room - ShutterPanelMinHeight)
                 val panelHeight = room - photoHeight
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     val border = state.border
                     if (border != null) Spacer(Modifier.height(topHeight)) else CameraTopBar(
-                        state.flash, menu, hasFilter = state.scanMode == ScanMode.Document, hasResolution = state.scanMode != ScanMode.Text,
+                        state.settings.flash, menu, hasFilter = state.scanMode == ScanMode.Document, hasResolution = state.scanMode != ScanMode.Text,
                         onToggleMenu = { menu = if (menu == it) null else it },
                         onClose = leave,
                         Modifier.height(topHeight),
@@ -117,12 +120,12 @@ fun CameraScreen(
                         when {
                             access.granted && !cameraMissing -> {
                                 val photoArea = Modifier.size(photoHeight * PHOTO_RATIO, photoHeight)
-                                CameraPreview(state.flash, state.settings.photoSize, viewModel::checkFrame, { camera = it; cameraMissing = it == null }, photoArea)
+                                CameraPreview(state.settings.flash, state.settings.photoSize, viewModel::checkFrame, { camera = it; cameraMissing = it == null }, photoArea)
                                 if (state.scanMode == ScanMode.IdCards) state.cardSide?.let { CardGuide(state.card, it, PHOTO_RATIO, photoArea) }
                                 else ViewfinderOverlay(
                                     state.tracker, state.settings.cameraGrid, outlined = state.scanMode == ScanMode.Document && aligned && !state.busy, photoArea,
                                 )
-                                if (state.scanMode == ScanMode.Book) BookGuide(state.spread, photoArea)
+                                if (state.scanMode == ScanMode.Book) BookGuide(state.settings.bookSpread, photoArea)
                                 if (state.scanMode == ScanMode.Document && !aligned) AlignGuide(state.live, photoArea) { aligned = true }
                                 ModeSign(state.scanMode)
                             }
@@ -140,7 +143,7 @@ fun CameraScreen(
                             )
                         } else if (state.choosing && state.scanMode != ScanMode.Erase) {
                             val place = Modifier.align(Alignment.BottomCenter).padding(bottom = Space.m)
-                            if (state.scanMode == ScanMode.Book) CaptureSwitch(BookSpread.entries, state.spread, { it.label }, { send(CameraEvent.SpreadSelected(it)) }, place)
+                            if (state.scanMode == ScanMode.Book) CaptureSwitch(BookSpread.entries, state.settings.bookSpread, { it.label }, { send(CameraEvent.SettingsChanged(state.settings.copy(bookSpread = it))) }, place)
                             else CaptureSwitch(CaptureMode.entries, state.mode, { it.label }, { send(CameraEvent.ModeSelected(it)) }, place)
                         }
                         if (state.photos.isNotEmpty() && state.collects && state.scanMode != ScanMode.Book) {
@@ -171,8 +174,8 @@ fun CameraScreen(
                             onFinishBatch = { send(CameraEvent.BatchFinished) },
                             onImportImages = { onImportImages(returnsFiles) },
                             onImportFiles = { onImportFiles(returnsFiles) },
-                            onMode = { aligned = true; send(CameraEvent.ScanModeSelected(it)) },
-                            onUnavailable = announceUnavailable,
+                            onMode = chooseMode,
+                            onAllFeatures = { showsAllFeatures = true },
                         ),
                         Modifier.height(panelHeight),
                     )
@@ -180,6 +183,7 @@ fun CameraScreen(
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = panelHeight))
             }
         }
+        if (showsAllFeatures) AllFeaturesSheet(statusBarRoom, chooseMode) { showsAllFeatures = false }
         if (choosingHabit) {
             BorderHabitDialog(
                 {

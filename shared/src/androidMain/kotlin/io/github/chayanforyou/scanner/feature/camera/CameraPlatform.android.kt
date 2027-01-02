@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -46,6 +47,7 @@ import io.github.chayanforyou.scanner.core.ui.PermissionAccess
 import io.github.chayanforyou.scanner.core.ui.activity
 import io.github.chayanforyou.scanner.core.ui.rememberPermissionAccess
 import io.github.chayanforyou.scanner.domain.engine.CameraFrame
+import io.github.chayanforyou.scanner.domain.model.FlashMode
 import io.github.chayanforyou.scanner.domain.model.PhotoSize
 import java.io.File
 import java.util.concurrent.Executors
@@ -188,6 +190,15 @@ private class ControllerCamera(
 
 @Composable
 actual fun rememberCameraAccess(): PermissionAccess = rememberPermissionAccess(listOf(Manifest.permission.CAMERA))
+
+@Composable
+actual fun HiddenStatusBar() {
+    val view = LocalView.current
+    LaunchedEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).hide(WindowInsetsCompat.Type.statusBars())
+    }
+}
 
 @Composable
 actual fun CaptureWindow() {

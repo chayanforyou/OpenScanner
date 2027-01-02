@@ -6,6 +6,7 @@ import io.github.chayanforyou.scanner.domain.model.CollageLayout
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.model.PlacedImage
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
+import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
 import io.github.chayanforyou.scanner.domain.usecase.MakeCollage
 import kotlinx.coroutines.launch
 
@@ -37,15 +38,22 @@ class CollageViewModel(
     private val documentId: String,
     documents: DocumentRepository,
     private val makeCollage: MakeCollage,
-) : MviViewModel<CollageState, CollageEvent, CollageSaved>(CollageState(), ::reduceCollage) {
+    private val settings: SettingsRepository,
+) : MviViewModel<CollageState, CollageEvent, CollageSaved>(CollageState(layout = settings.settings.value.collageLayout), ::reduceCollage) {
     init {
         viewModelScope.launch { send(CollageEvent.PagesLoaded(documents.pages(documentId))) }
     }
 
     override fun handle(event: CollageEvent) {
-        if (event !is CollageEvent.Save) return
+        when (event) {
+            is CollageEvent.LayoutChosen -> settings.update { it.copy(collageLayout = event.layout) }
+            CollageEvent.Save -> save()
+            else -> Unit
+        }
+    }
+
+    private fun save() =
         launchOrTell("The collage could not be saved. Check free storage and try again.", { send(CollageEvent.SavingFailed) }) {
             emit(CollageSaved(makeCollage(documentId, current.layout)))
         }
-    }
 }

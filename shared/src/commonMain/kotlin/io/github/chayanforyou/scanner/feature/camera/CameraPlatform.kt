@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.chayanforyou.scanner.core.ui.PermissionAccess
 import io.github.chayanforyou.scanner.domain.engine.CameraFrame
+import io.github.chayanforyou.scanner.domain.model.FlashMode
 import io.github.chayanforyou.scanner.domain.model.PhotoSize
 
 class PhotoException(message: String) : Exception(message)
@@ -36,3 +37,7 @@ expect fun rememberCameraAccess(): PermissionAccess
 /** Holds the phone upright and hides the status bar while the camera is open. */
 @Composable
 expect fun CaptureWindow()
+
+/** For what opens over the camera in a window of its own, which would bring the status bar back. */
+@Composable
+expect fun HiddenStatusBar()

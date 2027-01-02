@@ -55,6 +55,7 @@ import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.ToolSheet
 import io.github.chayanforyou.scanner.core.ui.drawSignature
+import io.github.chayanforyou.scanner.domain.model.Ink
 import io.github.chayanforyou.scanner.domain.model.PlacedMark
 import io.github.chayanforyou.scanner.domain.model.Signature
 import io.github.chayanforyou.scanner.domain.model.SignatureMark
@@ -63,9 +64,9 @@ import io.github.chayanforyou.scanner.domain.model.TextMark
 private val MarkColors = Palette.MarkColors.map { it.toArgb() }
 private const val BOLDEST = 3f
 
-internal data class Ink(val color: Int = Palette.Remove.toArgb(), val opacity: Float = 1f, val size: Float = 0.26f) {
-    val drawnColor: Int get() = Color(color).copy(alpha = opacity).toArgb()
-}
+internal val FirstBrush = Ink(Palette.Remove.toArgb(), opacity = 1f, size = 0.26f)
+
+internal val Ink.drawnColor: Int get() = Color(color).copy(alpha = opacity).toArgb()
 
 @Composable
 private fun PanelColumn(content: @Composable ColumnScope.() -> Unit) = Column(

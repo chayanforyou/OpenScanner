@@ -96,6 +96,10 @@ object AppIcons {
     val Gear by icon("M7.3 4h9.4l4.8 8-4.8 8H7.3L2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z")
     val Page by icon("M6 3.5h8l4.5 4.5v12.5H6zM14 3.5V8h4.5")
 
+    val PageLines by icon("M6 3.5h8l4.5 4.5v12.5H6zM9 11h4.5M9 15h6.5")
+    val CardLines by icon("M3 5.5h18v13H3zM6 10h5M6 14h9", filled = "M16.5 8.2a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z")
+    val OpenBook by icon("M12 5.5v14M3 4.5h6.5a2.5 2.5 0 0 1 2.5 2 2.5 2.5 0 0 1 2.5-2H21v14.5H3zM5.8 9.5h3.2M5.8 13h3.2M15 9.5h3.2M15 13h3.2")
+
     private const val CORNER_DOTS =
         "M4.5 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19.5 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" +
             "M3.2 19a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM20.8 19a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"

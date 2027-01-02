@@ -8,7 +8,9 @@ import io.github.chayanforyou.scanner.domain.engine.CameraFrame
 import io.github.chayanforyou.scanner.domain.engine.ScanEngine
 import io.github.chayanforyou.scanner.domain.engine.ScanEngineException
 import io.github.chayanforyou.scanner.domain.model.AppSettings
+import io.github.chayanforyou.scanner.domain.model.BookSpread
 import io.github.chayanforyou.scanner.domain.model.BorderHabit
+import io.github.chayanforyou.scanner.domain.model.CaptureMode
 import io.github.chayanforyou.scanner.domain.model.CardKind
 import io.github.chayanforyou.scanner.domain.model.CardSide
 import io.github.chayanforyou.scanner.domain.model.Quad
@@ -30,11 +32,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.Serializable
-
-enum class CaptureMode(val label: String) { Single("Single"), Batch("Batch") }
-
-/** How many pages of a book one photo shows. */
-enum class BookSpread(val label: String) { Single("Single"), Double("Double") }
 
 /** What is photographed, and what for. */
 @Serializable
@@ -58,10 +55,15 @@ enum class ScanMode(val label: String) {
 /** The outline on a photo just taken, which waits for the user's yes. */
 data class PhotoBorder(val path: String, val found: Quad, val quad: Quad, val autoCrop: Boolean)
 
-enum class FlashMode(val label: String) { On("On"), Off("Off"), Auto("Auto"), Torch("Stay On") }
-
 /** Where scanned pages go. Without a document, a new one is made in the folder. */
-data class ScanTarget(val documentId: String? = null, val folderId: String? = null, val replacesPage: String? = null, val mode: ScanMode = ScanMode.Document)
+data class ScanTarget(val documentId: String? = null, val folderId: String? = null, val replacesPage: String? = null, val mode: ScanMode = ScanMode.Document) {
+    /** Null for a new document, where the mode used last is taken. */
+    val fixedCaptureMode: CaptureMode? get() = when {
+        replacesPage != null -> CaptureMode.Single
+        documentId != null -> CaptureMode.Batch
+        else -> null
+    }
+}
 
 /** The sheet with all sides of a card, before it becomes a page. [plain] shows it without its filter. */
 data class CardSheet(
@@ -79,8 +81,6 @@ data class CameraState(
     /** The kind of card is settled and its sides are being photographed. */
     val copyingCard: Boolean = false,
     val mode: CaptureMode = CaptureMode.Single,
-    val spread: BookSpread = BookSpread.Double,
-    val flash: FlashMode = FlashMode.Off,
     val settings: AppSettings = AppSettings(),
     val tracker: PageTracker = PageTracker(),
     /** The camera has started to deliver pictures. */
@@ -124,11 +124,9 @@ sealed interface CameraEvent {
     data class SettingsLoaded(val settings: AppSettings) : CameraEvent
     data class SettingsChanged(val settings: AppSettings) : CameraEvent
     data class ModeSelected(val mode: CaptureMode) : CameraEvent
-    data class SpreadSelected(val spread: BookSpread) : CameraEvent
     data class ScanModeSelected(val mode: ScanMode) : CameraEvent
     data class CardSelected(val card: CardKind) : CameraEvent
     data object CardStarted : CameraEvent
-    data class FlashSelected(val flash: FlashMode) : CameraEvent
     data class FrameChecked(val page: Quad?, val aspect: Float) : CameraEvent
     data object ShutterPressed : CameraEvent
     data class PhotoTaken(val path: String) : CameraEvent
@@ -161,11 +159,9 @@ sealed interface CameraEffect {
 internal fun reduceCamera(state: CameraState, event: CameraEvent): CameraState = when (event) {
     is CameraEvent.SettingsLoaded -> state.copy(settings = event.settings)
     is CameraEvent.ModeSelected -> if (state.choosing) state.copy(mode = event.mode) else state
-    is CameraEvent.SpreadSelected -> if (state.choosing) state.copy(spread = event.spread) else state
     is CameraEvent.ScanModeSelected -> if (state.choosing) state.copy(scanMode = event.mode) else state
     is CameraEvent.CardSelected -> state.copy(card = event.card)
     CameraEvent.CardStarted -> state.copy(copyingCard = true)
-    is CameraEvent.FlashSelected -> state.copy(flash = event.flash)
     is CameraEvent.FrameChecked -> state.copy(tracker = state.tracker.seen(event.page, event.aspect), live = true)
     CameraEvent.ShutterPressed -> state.copy(capturing = true, tracker = state.tracker.captured())
     is CameraEvent.PhotoTaken -> if (state.checksBorder) state.copy(photos = listOf(event.path)) else state.copy(
@@ -213,7 +209,7 @@ class CameraViewModel(
     private val ids: IdGenerator,
     private val clock: AppClock,
 ) : MviViewModel<CameraState, CameraEvent, CameraEffect>(
-    CameraState(target.mode, mode = if (target.documentId == null || target.replacesPage != null) CaptureMode.Single else CaptureMode.Batch), ::reduceCamera,
+    CameraState(target.mode, mode = target.fixedCaptureMode ?: settings.settings.value.captureMode), ::reduceCamera,
 ) {
     private val frameCheck = Mutex()
     private var drawing: Job? = null
@@ -251,6 +247,7 @@ class CameraViewModel(
     override fun handle(event: CameraEvent) {
         when (event) {
             is CameraEvent.SettingsChanged -> settings.update { event.settings }
+            is CameraEvent.ModeSelected -> if (target.fixedCaptureMode == null) settings.update { it.copy(captureMode = event.mode) }
             CameraEvent.ShutterPressed -> emit(CameraEffect.TakePhoto(images.previewPath("photo_${ids.newId()}.jpg")))
             is CameraEvent.PhotoTaken -> if (current.importing != null) importPhotos() else if (current.checksBorder) findBorder(event.path)
             CameraEvent.BorderAccepted -> importPhotos()
@@ -293,7 +290,7 @@ class CameraViewModel(
         viewModelScope.launch {
             when {
                 current.scanMode == ScanMode.IdCards -> arrangeCard(photos)
-                current.scanMode == ScanMode.Book && current.spread == BookSpread.Double -> import(photos, PhotoContent.OpenBook)
+                current.scanMode == ScanMode.Book && current.settings.bookSpread == BookSpread.Double -> import(photos, PhotoContent.OpenBook)
                 else -> import(photos, current.pageContent, current.border?.quad, current.scanMode.title?.let(clock::newDocumentTitle), asDrafts = current.scanMode != ScanMode.Erase)
             }
         }

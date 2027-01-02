@@ -114,6 +114,7 @@ kotlin {
             implementation(libs.koin.compose.viewmodel)
 
             // Storage
+            implementation(libs.datastore.preferences)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
             implementation(libs.okio)

@@ -1,6 +1,7 @@
 package io.github.chayanforyou.scanner.feature.camera
 
 import io.github.chayanforyou.scanner.domain.engine.CameraFrame
+import io.github.chayanforyou.scanner.domain.model.FlashMode
 import io.github.chayanforyou.scanner.domain.model.PhotoSize
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf

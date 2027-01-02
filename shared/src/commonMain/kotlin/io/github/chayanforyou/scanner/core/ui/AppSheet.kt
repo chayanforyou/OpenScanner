@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -53,7 +54,7 @@ import kotlinx.coroutines.launch
 
 private const val TOOLS_PER_ROW = 4
 
-/** A titled page that slides up from the bottom. [content] gets a function that slides it away and then does what was chosen. */
+/** A titled page that slides up from the bottom, and fills the screen up to [roomAbove] when that is given. [content] gets a function that slides it away and then does what was chosen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSheet(
@@ -62,7 +63,9 @@ fun AppSheet(
     titleStyle: TextStyle = MaterialTheme.typography.titleLarge,
     titleInset: Dp = Space.l,
     closeSize: Dp = 32.dp,
+    closeColor: Color = MaterialTheme.colorScheme.boxEdge,
     opensFully: Boolean = false,
+    roomAbove: Dp? = null,
     tallest: Float = 1f,
     headerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     bodyColor: Color = MaterialTheme.colorScheme.surfaceContainer,
@@ -71,11 +74,13 @@ fun AppSheet(
     content: @Composable ColumnScope.(closeThen: (() -> Unit) -> Unit) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val sheet = rememberBottomSheetState(SheetValue.Hidden, if (opensFully) setOf(SheetValue.Hidden, SheetValue.Expanded) else SheetValue.entries.toSet())
+    val fillsScreen = roomAbove != null
+    val sheet = rememberBottomSheetState(SheetValue.Hidden, if (opensFully || fillsScreen) setOf(SheetValue.Hidden, SheetValue.Expanded) else SheetValue.entries.toSet())
     val scope = rememberCoroutineScope()
     val maxHeight = with(LocalDensity.current) {
         val window = LocalWindowInfo.current.containerSize.height
-        minOf((window - WindowInsets.statusBars.getTop(this)).toDp() - Space.l, (window * tallest).toDp())
+        if (roomAbove != null) window.toDp() - roomAbove
+        else minOf((window - WindowInsets.statusBars.getTop(this)).toDp() - Space.l, (window * tallest).toDp())
     }
     var closing by remember { mutableStateOf(false) }
     val closeThen = { action: () -> Unit ->
@@ -89,15 +94,15 @@ fun AppSheet(
         }
     }
     ModalBottomSheet(
-        onDismiss, sheetState = sheet, shape = topCorners(),
-        containerColor = bodyColor, scrimColor = Palette.Black.copy(alpha = 0.5f), dragHandle = null,
+        onDismiss, sheetState = sheet, shape = if (fillsScreen) RectangleShape else topCorners(),
+        containerColor = bodyColor, contentColor = scheme.onSurface, scrimColor = Palette.Black.copy(alpha = 0.5f), dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) {
         LimitTextScale {
-            Box(Modifier.heightIn(max = maxHeight).navigationBarsPadding()) {
+            Box(Modifier.heightIn(min = if (fillsScreen) maxHeight else 0.dp, max = maxHeight).navigationBarsPadding()) {
                 Column {
                     Row(
-                        Modifier.fillMaxWidth().height(57.dp).background(headerColor).padding(start = titleInset, end = Space.xs),
+                        Modifier.fillMaxWidth().height(if (fillsScreen) 58.dp else 57.dp).background(headerColor).padding(start = titleInset, end = Space.xs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -105,8 +110,8 @@ fun AppSheet(
                             if (onRename != null) AppIconButton(AppIcons.Edit, "Rename", onRename, Modifier.size(36.dp))
                         }
                         IconButton({ closeThen {} }) {
-                            Box(Modifier.size(closeSize).background(scheme.boxEdge, CircleShape), contentAlignment = Alignment.Center) {
-                                Icon(AppIcons.Close, "Close", Modifier.size(closeSize * 0.55f), tint = scheme.tagInk)
+                            Box(Modifier.size(closeSize).background(closeColor, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(if (fillsScreen) AppIcons.BoldClose else AppIcons.Close, "Close", Modifier.size(closeSize * if (fillsScreen) 0.8f else 0.55f), tint = scheme.tagInk)
                             }
                         }
                     }

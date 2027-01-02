@@ -14,6 +14,7 @@ import io.github.chayanforyou.scanner.core.ui.PermissionAccess
 import io.github.chayanforyou.scanner.core.ui.rememberPermissionAccess
 import io.github.chayanforyou.scanner.core.ui.topController
 import io.github.chayanforyou.scanner.domain.engine.CameraFrame
+import io.github.chayanforyou.scanner.domain.model.FlashMode
 import io.github.chayanforyou.scanner.domain.model.PhotoSize
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
@@ -77,6 +78,9 @@ object CaptureOrientation {
             }
         }
 }
+
+@Composable
+actual fun HiddenStatusBar() = Unit
 
 @Composable
 actual fun CaptureWindow() {

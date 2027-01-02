@@ -45,6 +45,7 @@ import io.github.chayanforyou.scanner.core.ui.ButtonSize
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.guideLetter
+import io.github.chayanforyou.scanner.domain.model.BookSpread
 import io.github.chayanforyou.scanner.domain.model.CardKind
 
 /** Shown over the live picture before the first photo of a card, to choose which card it is. */

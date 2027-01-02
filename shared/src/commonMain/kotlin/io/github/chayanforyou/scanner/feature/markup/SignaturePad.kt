@@ -20,8 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -43,11 +41,14 @@ import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ThinSlider
 import io.github.chayanforyou.scanner.core.ui.drawSignature
+import io.github.chayanforyou.scanner.core.ui.rememberSetting
+import io.github.chayanforyou.scanner.domain.model.Ink
 import io.github.chayanforyou.scanner.domain.model.InkLine
 import io.github.chayanforyou.scanner.domain.model.MarkPoint
 import io.github.chayanforyou.scanner.domain.model.Signature
 
 private val PenColors = listOf(Palette.Black, Palette.BrandSoft, Palette.InkOrange, Palette.Remove).map { it.toArgb() }
+private val FirstPen = Ink(PenColors.first(), opacity = 1f, size = 0.24f)
 private const val THICKEST_PEN = 0.025f
 
 /** Lies on its side, as a signature is wide and a phone is not. */
@@ -55,8 +56,7 @@ private const val THICKEST_PEN = 0.025f
 internal fun SignaturePad(onDone: (Signature) -> Unit, onCancel: () -> Unit) {
     var lines by remember { mutableStateOf(emptyList<InkLine>()) }
     var undone by remember { mutableStateOf(emptyList<InkLine>()) }
-    var color by remember { mutableIntStateOf(PenColors.first()) }
-    var thickness by remember { mutableFloatStateOf(0.24f) }
+    var pen by rememberSetting({ it.signaturePen ?: FirstPen }) { settings, pen -> settings.copy(signaturePen = pen) }
     var choosingPen by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     BackAction(onBack = onCancel)
@@ -70,8 +70,8 @@ internal fun SignaturePad(onDone: (Signature) -> Unit, onCancel: () -> Unit) {
                 AppButton("Done", { lines.trimmed()?.let(onDone) }, Modifier.align(Alignment.CenterEnd), enabled = lines.isNotEmpty(), size = ButtonSize.Bar)
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                SigningArea(lines, color, thickness * THICKEST_PEN) { lines += it; undone = emptyList(); choosingPen = false }
-                if (choosingPen) PenChoice(color, { color = it }, thickness, { thickness = it }, Modifier.align(Alignment.BottomStart))
+                SigningArea(lines, pen.color, pen.size * THICKEST_PEN) { lines += it; undone = emptyList(); choosingPen = false }
+                if (choosingPen) PenChoice(pen, { pen = it }, Modifier.align(Alignment.BottomStart))
             }
             Row(Modifier.fillMaxWidth().height(57.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIconButton(AppIcons.Brush, "Pen", { choosingPen = !choosingPen })
@@ -113,11 +113,11 @@ private fun SigningArea(lines: List<InkLine>, color: Int, width: Float, onLine: 
 }
 
 @Composable
-private fun PenChoice(color: Int, onColor: (Int) -> Unit, thickness: Float, onThickness: (Float) -> Unit, modifier: Modifier) {
+private fun PenChoice(pen: Ink, onChange: (Ink) -> Unit, modifier: Modifier) {
     Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.width(192.dp).padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            ThinSlider(thickness, { onThickness(it.coerceAtLeast(0.05f)) }, Modifier.fillMaxWidth())
-            ColorChoice(PenColors, color, onColor)
+            ThinSlider(pen.size, { onChange(pen.copy(size = it.coerceAtLeast(0.05f))) }, Modifier.fillMaxWidth())
+            ColorChoice(PenColors, pen.color, { onChange(pen.copy(color = it)) })
         }
     }
 }

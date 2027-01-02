@@ -57,6 +57,7 @@ import io.github.chayanforyou.scanner.core.ui.ZoomState
 import io.github.chayanforyou.scanner.core.ui.heightToWidth
 import io.github.chayanforyou.scanner.core.ui.pinchZoom
 import io.github.chayanforyou.scanner.core.ui.rememberMessages
+import io.github.chayanforyou.scanner.core.ui.rememberSetting
 import io.github.chayanforyou.scanner.core.ui.zoomed
 import io.github.chayanforyou.scanner.domain.model.MarkFrame
 import io.github.chayanforyou.scanner.domain.model.MarkPoint
@@ -216,8 +217,9 @@ private fun PageTool(
 @Composable
 private fun PenTool(state: MarkupState, send: (MarkupEvent) -> Unit, onLeave: () -> Unit, onSave: () -> Unit) {
     val hasColor = state.tool == MarkupTool.Brush
-    var ink by remember { mutableStateOf(if (state.tool == MarkupTool.Erase) Ink(size = 0.7f) else Ink()) }
-    var eraserSize by remember { mutableStateOf(0.4f) }
+    var ink by if (hasColor) rememberSetting({ it.brush ?: FirstBrush }) { settings, ink -> settings.copy(brush = ink) }
+    else rememberSetting({ FirstBrush.copy(size = it.smartEraseSize) }) { settings, ink -> settings.copy(smartEraseSize = ink.size) }
+    var eraserSize by rememberSetting({ it.eraserSize }) { settings, size -> settings.copy(eraserSize = size) }
     var erasing by remember { mutableStateOf(false) }
     var showsSettings by remember { mutableStateOf(false) }
     var showsMarks by remember { mutableStateOf(true) }

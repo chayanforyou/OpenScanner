@@ -104,6 +104,13 @@ data class ExportedFile(val path: String, val mimeType: String, val sizeBytes: L
 /** When the borders found in a photo are shown to be corrected. */
 enum class BorderHabit(val label: String) { Ask("Ask"), EachScan("After each scan"), Later("Later") }
 
+enum class FlashMode(val label: String) { On("On"), Off("Off"), Auto("Auto"), Torch("Stay On") }
+
+enum class CaptureMode(val label: String) { Single("Single"), Batch("Batch") }
+
+/** How many pages of a book one photo shows. */
+enum class BookSpread(val label: String) { Single("Single"), Double("Double") }
+
 /** What is shown only until it was seen once. */
 enum class Guide { Camera, ImportFiles, EditText, SelectPhotos }
 
@@ -122,6 +129,9 @@ data class PhotoSize(val width: Int, val height: Int) {
     }
 }
 
+/** How a pen draws. [size] is the part of the thickest line it can draw. */
+data class Ink(val color: Int, val opacity: Float, val size: Float)
+
 data class AppSettings(
     val defaultFilter: ScanFilter = ScanFilter.Magic,
     val pageSize: PageSize = PageSize.A4,
@@ -133,7 +143,18 @@ data class AppSettings(
     val cameraGrid: Boolean = false,
     /** Null for the largest the camera has. */
     val photoSize: PhotoSize? = null,
+    val flash: FlashMode = FlashMode.Off,
+    val captureMode: CaptureMode = CaptureMode.Single,
+    val bookSpread: BookSpread = BookSpread.Double,
     val borderHabit: BorderHabit = BorderHabit.Ask,
+    /** The pages of an open document, not the documents. */
+    val pageGrid: Boolean = false,
+    val collageLayout: CollageLayout = CollageLayout.TwoRows,
+    /** Null until a pen was chosen. */
+    val brush: Ink? = null,
+    val signaturePen: Ink? = null,
+    val smartEraseSize: Float = 0.7f,
+    val eraserSize: Float = 0.4f,
     /** Empty when all languages are looked for. */
     val textLanguages: Set<TextLanguage> = emptySet(),
     val seenGuides: Set<Guide> = emptySet(),
