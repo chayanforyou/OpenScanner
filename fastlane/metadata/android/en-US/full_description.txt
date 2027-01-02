@@ -1,0 +1,18 @@
+OpenScanner is a free, open source alternative to paid scanner apps. Point your camera at a page and it finds the edges, straightens the page and makes it easy to read. Save it, edit it or share it, all without an internet connection.
+
+Features:
+- Scan papers, ID cards and books. The camera finds the page and can take the photo for you
+- Import photos and PDF files you already have
+- Clean up pages with 11 filters, such as Magic Pro, No Shadow and Grayscale
+- Copy text from a page, in 22 languages, English, Bangla, Hindi, Arabic and Chinese among them
+- Convert to Word and keep editing on your computer
+- Edit pages: sign, draw, erase, add or change text, and add a watermark
+- Manage PDFs: merge, compress, reorder or extract pages, and turn them into images
+- Stay organised with folders, tags, search and sorting
+- Share as PDF, Word, images or one long image, or save to your gallery
+- Light and dark themes that follow your phone
+
+Privacy:
+- Scanning, filters and text reading all happen on your phone
+- The app never asks for internet access, so it cannot send your files anywhere
+- No account, no ads and no tracking

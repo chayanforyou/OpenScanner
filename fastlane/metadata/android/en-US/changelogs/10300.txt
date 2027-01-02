@@ -1,0 +1,4 @@
+- New All Features sheet in the camera
+- Camera, pen, grid and collage settings are remembered
+- Themed app icon
+- Coloured page headers are no longer mistaken for the page

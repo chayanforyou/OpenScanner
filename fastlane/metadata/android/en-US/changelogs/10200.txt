@@ -1,0 +1,4 @@
+- Better page detection
+- Warning before unsaved work is lost
+- New guide for selecting photos
+- Smoother screen changes
