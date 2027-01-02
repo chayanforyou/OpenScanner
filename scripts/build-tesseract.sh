@@ -61,7 +61,10 @@ configure() { # name target options...
         iphone*) set -- "$@" -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$target" -DCMAKE_SYSTEM_PROCESSOR=arm64 -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
             -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY -DCMAKE_MACOSX_BUNDLE=OFF ;;
         *) set -- "$@" -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI="$target" -DANDROID_PLATFORM=android-24 \
-            -DANDROID_STL=c++_shared ;;
+            -DANDROID_STL=c++_shared
+            # Keeps the folder names of this machine out of the library.
+            same="-ffile-prefix-map=$work=. -ffile-prefix-map=$ANDROID_NDK=ndk"
+            set -- "$@" -DCMAKE_C_FLAGS="$same" -DCMAKE_CXX_FLAGS="$same" ;;
     esac
     "$cmake" -S "$work/$name" -B "$work/build/$target/$name" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
         -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON "$@"

@@ -40,7 +40,7 @@ android {
         }
         externalNativeBuild {
             cmake {
-                arguments += "-DANDROID_STL=c++_shared"
+                arguments += listOf("-DANDROID_STL=c++_shared", "-DGRADLE_HOME=${gradle.gradleUserHomeDir}")
                 cppFlags += "-std=c++17"
             }
         }
@@ -85,6 +85,11 @@ android {
         }
     }
 
+    // Google encrypts this list, so F-Droid cannot check it and rejects the APK.
+    dependenciesInfo {
+        includeInApk = false
+    }
+
     packaging {
         // OpenCV's AAR and our own library ship the same NDK runtime.
         jniLibs.pickFirsts += "**/libc++_shared.so"
@@ -106,6 +111,7 @@ dependencies {
 // The script skips what is already built.
 val buildTesseractAndroid = tasks.register<Exec>("buildTesseractAndroid") {
     environment("ANDROID_NDK", androidComponents.sdkComponents.ndkDirectory.get().asFile.path)
+    environment("CMAKE", androidComponents.sdkComponents.sdkDirectory.get().file("cmake/${libs.versions.android.cmake.get()}/bin/cmake").asFile.path)
     commandLine(listOf(rootProject.file("scripts/build-tesseract.sh").path) + appAbis)
 }
 tasks.matching { it.name.startsWith("configureCMake") }.configureEach { dependsOn(buildTesseractAndroid) }
