@@ -32,6 +32,8 @@ easy to read. Save it, edit it or share it, all without an internet connection.
 
 <a href="https://github.com/chayanforyou/OpenScanner/releases/latest"><img src="assets/get-it-on-github.svg" alt="Get it on GitHub" width="200"></a>
 
+On Android, `OpenScanner-<version>.apk` works on every phone. The one ending in `arm64-v8a` is much smaller and fits most phones of today.
+
 > [!IMPORTANT]
 > **Have version 1.3 or older on Android?** Version 1.4 will not install over it.
 >

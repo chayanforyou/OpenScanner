@@ -7,7 +7,8 @@ plugins {
 }
 
 val appVersion = providers.gradleProperty("appVersion").get()
-val appAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+// One APK for every processor, or a smaller one with -PappAbi=arm64-v8a.
+val appAbis = providers.gradleProperty("appAbi").map { listOf(it) }.getOrElse(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
 
 // Holds passwords, so git ignores it. Without it the release build is left unsigned.
 val signingFile = rootProject.file("keystore.properties")
