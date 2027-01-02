@@ -94,7 +94,7 @@ fun ShareSheet(viewModel: ExportViewModel, onSharePdf: () -> Unit, onShareWord: 
                     SheetAction(AppIcons.ToWord, "Share as Word") { closeThen(onShareWord) },
                     SheetAction(AppIcons.Images, "Share as Images") { flow.start(ExportFormat.Jpeg) },
                     SheetAction(AppIcons.LongImage, "Share as Long Image") { closeThen(onShareLongImage) },
-                    SheetAction(AppIcons.Folder, SAVE_TO_LOCAL) { flow.start(ExportFormat.Pdf, destination = Destination.Save) },
+                    SheetAction(AppIcons.FolderSave, SAVE_TO_LOCAL) { flow.start(ExportFormat.Pdf, destination = Destination.Save) },
                     SheetAction(AppIcons.Save, "Save to Gallery") { saveToGallery(picturesOf(state.document?.title.orEmpty(), state.pages)) },
                 ).forEachIndexed { index, action ->
                     if (index > 0) SheetDivider(18.dp)

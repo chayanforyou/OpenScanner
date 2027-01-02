@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -29,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.AppSheet
-import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.SavedNotice
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.rememberFileSharer
@@ -81,8 +81,8 @@ internal fun ShareViaSheet(files: List<ExportedFile>, recentApps: List<String>, 
                     row.forEach { target ->
                         val slot = Modifier.weight(1f)
                         if (target == null) ShareViaTile(SAVE_TO_LOCAL, { saveToLocal(paths, mimeType) }, slot) {
-                            Box(Modifier.size(48.dp).background(Palette.Grey1, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-                                Icon(AppIcons.Folder, null, Modifier.size(28.dp), tint = Palette.Grey4)
+                            Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(AppIcons.FolderSave, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimary)
                             }
                         }
                         else ShareViaTile(target.name, { closeThen { onSent(target.packageName); target.send(paths) } }, slot) { Image(target.icon, null, Modifier.size(48.dp)) }
