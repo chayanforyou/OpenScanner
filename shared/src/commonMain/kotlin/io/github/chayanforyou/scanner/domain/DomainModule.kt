@@ -23,7 +23,7 @@ val domainModule = module {
     single { EditPage(get(), get()) }
     single { FinishDrafts(get(), get(), get()) }
     factory { ReplacePage(get()) }
-    factory { RenderPreview(get(), get(), get()) }
+    single { RenderPreview(get(), get(), get()) }
     factory { ReadPageText(get(), get(), ::phoneLanguageTags) }
     factory { ExportText(get(), get()) }
     factory { ExportDocument(get(), get(), get(), get(), get()) }

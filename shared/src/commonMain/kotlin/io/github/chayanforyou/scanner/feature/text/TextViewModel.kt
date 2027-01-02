@@ -57,7 +57,6 @@ sealed interface TextEffect {
     data object Saved : TextEffect
     data object Closed : TextEffect
     data class Deliver(val file: ExportedFile, val destination: Destination) : TextEffect
-    data class Message(val text: String) : TextEffect
 }
 
 internal fun reduceText(state: TextState, event: TextEvent): TextState = when (event) {
@@ -95,7 +94,8 @@ class TextViewModel(
 
     init {
         viewModelScope.launch {
-            finishDrafts(documentId)
+            // Text is read from the photo, so a page that could not be finished does no harm.
+            attempt({ finishDrafts(documentId) }) {}
             val stored = documents.pages(documentId)
             val pages = if (pageIds.isEmpty()) stored else pageIds.mapNotNull { id -> stored.firstOrNull { it.id == id } }
             val (languages, paper) = settings.settings.value.run { textLanguages to pageSize }
@@ -130,30 +130,22 @@ class TextViewModel(
                     send(TextEvent.PageRead(page.id, text))
                 }
             }) {
-                emit(TextEffect.Message("The text could not be read. Check free storage and try again."))
+                tell("The text could not be read. Check free storage and try again.")
             }
             send(TextEvent.ReadingEnded)
         }
     }
 
-    private fun export(format: TextFormat, destination: Destination) {
-        viewModelScope.launch {
-            attempt({
-                store()
-                val pages = if (format == TextFormat.Word) current.pages else listOfNotNull(current.page)
-                val file = exportText(current.title, pages.map { it to (current.texts[it.id] ?: PageText("")) }, format)
-                emit(TextEffect.Deliver(file, destination))
-            }) { emit(TextEffect.Message("The file could not be written. Check free storage and try again.")) }
-        }
+    private fun export(format: TextFormat, destination: Destination) = launchOrTell("The file could not be written. Check free storage and try again.") {
+        store()
+        val pages = if (format == TextFormat.Word) current.pages else listOfNotNull(current.page)
+        val file = exportText(current.title, pages.map { it to (current.texts[it.id] ?: PageText("")) }, format)
+        emit(TextEffect.Deliver(file, destination))
     }
 
-    private fun save() {
-        viewModelScope.launch {
-            attempt({
-                store()
-                emit(TextEffect.Saved)
-            }) { emit(TextEffect.Message("The text could not be saved. Check free storage and try again.")) }
-        }
+    private fun save() = launchOrTell("The text could not be saved. Check free storage and try again.") {
+        store()
+        emit(TextEffect.Saved)
     }
 
     private suspend fun store() {

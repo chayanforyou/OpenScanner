@@ -14,10 +14,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -201,6 +202,9 @@ private val Corners = Shapes(
     large = RoundedCornerShape(8.dp),
     extraLarge = RoundedCornerShape(12.dp),
 )
+
+/** For what rises from the bottom of the screen. */
+fun topCorners(radius: Dp = 12.dp) = RoundedCornerShape(topStart = radius, topEnd = radius)
 
 @Composable
 fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

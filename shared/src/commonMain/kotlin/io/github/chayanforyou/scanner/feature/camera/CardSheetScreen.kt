@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +35,7 @@ import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.CompareButton
 import io.github.chayanforyou.scanner.core.ui.FilterChoice
 import io.github.chayanforyou.scanner.core.ui.FilterIconTile
+import io.github.chayanforyou.scanner.core.ui.Hint
 import io.github.chayanforyou.scanner.core.ui.PageChip
 import io.github.chayanforyou.scanner.core.ui.PageLoader
 import io.github.chayanforyou.scanner.core.ui.PageStepper
@@ -67,7 +67,7 @@ internal fun CardSheetScreen(sheet: CardSheet, card: CardKind, send: (CameraEven
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column {
             AppTopBar(sheet.title, onBack, onRename = { renaming = true })
-            Hint("Tap the image to rotate or retake", Modifier.padding(start = 10.dp))
+            Hint("Tap the image to rotate or retake", Modifier.padding(start = 10.dp).height(32.dp), iconSize = 14.dp)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Box(Modifier.padding(horizontal = 10.dp).align(Alignment.TopCenter).aspectRatio(A4_ASPECT).background(Palette.White)) {
                     AsyncImage(
@@ -109,15 +109,6 @@ internal fun CardSheetScreen(sheet: CardSheet, card: CardKind, send: (CameraEven
 }
 
 @Composable
-private fun Hint(text: String, modifier: Modifier) {
-    Row(modifier.height(32.dp), Arrangement.spacedBy(Space.xs), Alignment.CenterVertically) {
-        val color = MaterialTheme.colorScheme.onSurfaceVariant
-        Icon(AppIcons.Info, null, Modifier.size(14.dp), tint = color)
-        Text(text, color = color, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
 private fun SheetTools(onAccept: () -> Unit, tools: @Composable RowScope.() -> Unit) = ToolSheet {
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = Space.l), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), content = tools)
@@ -155,7 +146,7 @@ private fun SideCropScreen(sides: List<CardSide>, first: Int, onRetake: (Int) ->
     Surface(Modifier.fillMaxSize(), color = Palette.Black, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column {
             AppTopBar("Crop", leave)
-            Hint("Drag the frame to adjust the area", Modifier.padding(start = Space.xl))
+            Hint("Drag the frame to adjust the area", Modifier.padding(start = Space.xl).height(32.dp), iconSize = 14.dp)
             val side = edited[index]
             key(side.photo) {
                 CropCanvas(side.photo, side.quad, side.quarterTurns, { if (it.isValid) change { copy(quad = it) } }, Modifier.weight(1f).fillMaxWidth())

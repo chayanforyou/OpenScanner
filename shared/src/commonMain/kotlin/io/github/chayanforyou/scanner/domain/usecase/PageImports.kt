@@ -1,5 +1,6 @@
 package io.github.chayanforyou.scanner.domain.usecase
 
+import io.github.chayanforyou.scanner.core.common.attempt
 import io.github.chayanforyou.scanner.domain.repository.AppClock
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.scanner.domain.repository.ImageImporter
@@ -44,26 +45,29 @@ class PageImports(
         val job = scope.launch(start = CoroutineStart.LAZY) { import(sources, documentId) }
         imports.update { it + (documentId to PageImport(job, sources.mapIndexed { index, source -> WaitingPage("$index", source) })) }
         job.start()
-        scope.launch { stopWhenDeleted(documentId, job) }
+        inBackground { stopWhenDeleted(documentId, job) }
         return OpenedImport(documentId, asGrid = pdfTitle == null)
     }
 
     /** Called when a document is left. One that got no page from its import has nothing to show later. */
-    fun discardIfEmpty(documentId: String) {
-        scope.launch {
-            imports.value[documentId]?.job?.join()
-            if (documents.pages(documentId).isEmpty()) {
-                forget(documentId)
-                documents.delete(setOf(documentId))
-            }
+    fun discardIfEmpty(documentId: String) = inBackground {
+        imports.value[documentId]?.job?.join()
+        if (documents.pages(documentId).isEmpty()) {
+            forget(documentId)
+            documents.delete(setOf(documentId))
         }
     }
 
+    private fun inBackground(work: suspend () -> Unit) {
+        scope.launch { attempt({ work() }) {} }
+    }
+
     private suspend fun import(sources: List<String>, documentId: String) {
-        val result = importImages(
-            sources, intoDocument = documentId,
-            onWaiting = { waiting -> change(documentId) { it.copy(waiting = waiting) } },
-        )
+        val result = attempt({
+            importImages(sources, intoDocument = documentId, onWaiting = { waiting -> change(documentId) { it.copy(waiting = waiting) } })
+        }) {
+            ImportResult(documentId, emptyList(), failed = sources.size, total = sources.size)
+        }
         if (result.failed == 0) forget(documentId) else change(documentId) { it.copy(failure = result) }
     }
 

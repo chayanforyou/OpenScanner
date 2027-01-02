@@ -2,7 +2,6 @@ package io.github.chayanforyou.scanner.feature.collage
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.scanner.core.common.MviViewModel
-import io.github.chayanforyou.scanner.core.common.attempt
 import io.github.chayanforyou.scanner.domain.model.CollageLayout
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.model.PlacedImage
@@ -25,10 +24,7 @@ sealed interface CollageEvent {
     data object SavingFailed : CollageEvent
 }
 
-sealed interface CollageEffect {
-    data class Saved(val documentId: String) : CollageEffect
-    data class Message(val text: String) : CollageEffect
-}
+data class CollageSaved(val documentId: String)
 
 internal fun reduceCollage(state: CollageState, event: CollageEvent): CollageState = when (event) {
     is CollageEvent.PagesLoaded -> state.copy(pages = event.pages)
@@ -41,25 +37,15 @@ class CollageViewModel(
     private val documentId: String,
     documents: DocumentRepository,
     private val makeCollage: MakeCollage,
-) : MviViewModel<CollageState, CollageEvent, CollageEffect>(CollageState(), ::reduceCollage) {
+) : MviViewModel<CollageState, CollageEvent, CollageSaved>(CollageState(), ::reduceCollage) {
     init {
         viewModelScope.launch { send(CollageEvent.PagesLoaded(documents.pages(documentId))) }
     }
 
     override fun handle(event: CollageEvent) {
         if (event !is CollageEvent.Save) return
-        viewModelScope.launch {
-            val collage = attempt({
-                makeCollage(documentId, current.layout)
-            }) {
-                null
-            }
-            if (collage != null) {
-                emit(CollageEffect.Saved(collage))
-            } else {
-                send(CollageEvent.SavingFailed)
-                emit(CollageEffect.Message("The collage could not be saved. Check free storage and try again."))
-            }
+        launchOrTell("The collage could not be saved. Check free storage and try again.", { send(CollageEvent.SavingFailed) }) {
+            emit(CollageSaved(makeCollage(documentId, current.layout)))
         }
     }
 }

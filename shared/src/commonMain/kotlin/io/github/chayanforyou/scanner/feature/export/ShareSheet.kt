@@ -16,11 +16,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +35,7 @@ import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.AppSheet
 import io.github.chayanforyou.scanner.core.ui.BusyCard
 import io.github.chayanforyou.scanner.core.ui.LimitTextScale
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.PageSheet
 import io.github.chayanforyou.scanner.core.ui.RenameDocumentDialog
 import io.github.chayanforyou.scanner.core.ui.SavedNotice
@@ -45,6 +44,7 @@ import io.github.chayanforyou.scanner.core.ui.SheetDivider
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.picturesOf
 import io.github.chayanforyou.scanner.core.ui.rememberGallerySaver
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.domain.model.ExportFormat
 import io.github.chayanforyou.scanner.domain.model.Page
 import kotlinx.coroutines.launch
@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 fun ShareSheet(viewModel: ExportViewModel, onSharePdf: () -> Unit, onShareWord: () -> Unit, onShareLongImage: () -> Unit, onDismiss: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     val scope = rememberCoroutineScope()
     val flow = remember(viewModel) { ShareFlow(viewModel) }
     var saved by remember { mutableStateOf(false) }
@@ -62,13 +62,9 @@ fun ShareSheet(viewModel: ExportViewModel, onSharePdf: () -> Unit, onShareWord: 
     }
     var renaming by remember { mutableStateOf(false) }
 
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is ExportEffect.Deliver -> if (flow.deliver(effect.files)) onDismiss()
-                is ExportEffect.SavedAsNew -> Unit
-                is ExportEffect.Message -> snackbar.showSnackbar(effect.text)
-            }
+    OnEffects(viewModel) { effect ->
+        if (effect is ExportEffect.Deliver) {
+            if (flow.deliver(effect.files)) onDismiss()
         }
     }
 

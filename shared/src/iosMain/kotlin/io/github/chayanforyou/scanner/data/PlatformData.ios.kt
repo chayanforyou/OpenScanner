@@ -63,7 +63,7 @@ internal class IosImageImporter(private val io: CoroutineDispatcher) : ImageImpo
     private fun pdfUrl(sourceUri: String): NSURL? = NSURL.URLWithString(sourceUri)?.takeIf { it.pathExtension?.lowercase() == "pdf" }
 
     override suspend fun pagesOf(sourceUri: String, workingCopy: String): List<SourcePage> = withContext(io) {
-        val pdf = pdfUrl(sourceUri)?.let { PDFDocument(it) }
+        val pdf = pdfUrl(sourceUri)?.let { PDFDocument(it) }?.takeUnless { it.isLocked() }
         if (pdf == null) listOf(SourcePage(sourceUri, isPhoto = true))
         else List(pdf.pageCount.toInt()) { SourcePage("$sourceUri#$PDF_PAGE$it", isPhoto = false) }
     }

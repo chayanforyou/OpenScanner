@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,34 +24,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.scanner.core.ui.AcceptButton
+import io.github.chayanforyou.scanner.core.ui.AppIcons
+import io.github.chayanforyou.scanner.core.ui.AppTheme
+import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.Palette
-import io.github.chayanforyou.scanner.core.ui.AppTheme
-import io.github.chayanforyou.scanner.core.ui.AppIcons
-import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.ToolSheet
 import io.github.chayanforyou.scanner.core.ui.UnsavedChangesDialog
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 
 @Composable
 fun CropScreen(viewModel: CropViewModel, afterImport: Boolean, onSaved: () -> Unit, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     var confirmingLeave by remember { mutableStateOf(false) }
     val leave = { if (state.item?.changed == true) confirmingLeave = true else onBack() }
     BackAction { if (!state.saving) leave() }
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect {
-            when (it) {
-                CropEffect.Saved -> onSaved()
-                is CropEffect.Message -> snackbar.showSnackbar(it.text)
-            }
-        }
-    }
+    OnEffects(viewModel) { onSaved() }
 
     // The workspace is always dark so the photo is the brightest thing on screen.
     AppTheme(dark = true) {

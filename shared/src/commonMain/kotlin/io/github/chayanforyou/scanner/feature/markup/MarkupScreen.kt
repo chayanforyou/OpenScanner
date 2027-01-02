@@ -19,11 +19,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,15 +38,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.scanner.core.common.formatNumericDate
 import io.github.chayanforyou.scanner.core.ui.AcceptButton
+import io.github.chayanforyou.scanner.core.ui.AppIconButton
+import io.github.chayanforyou.scanner.core.ui.AppIcons
+import io.github.chayanforyou.scanner.core.ui.AppTheme
+import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.CompareButton
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.PageChip
 import io.github.chayanforyou.scanner.core.ui.Palette
-import io.github.chayanforyou.scanner.core.ui.AppTheme
-import io.github.chayanforyou.scanner.core.ui.AppIconButton
-import io.github.chayanforyou.scanner.core.ui.AppIcons
-import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.SheetTitleBar
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolButton
@@ -57,6 +56,7 @@ import io.github.chayanforyou.scanner.core.ui.UnsavedChangesDialog
 import io.github.chayanforyou.scanner.core.ui.ZoomState
 import io.github.chayanforyou.scanner.core.ui.heightToWidth
 import io.github.chayanforyou.scanner.core.ui.pinchZoom
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.core.ui.zoomed
 import io.github.chayanforyou.scanner.domain.model.MarkFrame
 import io.github.chayanforyou.scanner.domain.model.MarkPoint
@@ -73,16 +73,9 @@ private const val WIDEST_TEXT = 0.9f
 @Composable
 fun MarkupScreen(viewModel: MarkupViewModel, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     var confirmingLeave by remember { mutableStateOf(false) }
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                MarkupEffect.Saved -> onClose()
-                is MarkupEffect.Message -> snackbar.showSnackbar(effect.text)
-            }
-        }
-    }
+    OnEffects(viewModel) { onClose() }
     val leave = { if (state.changed) confirmingLeave = true else onClose() }
     val save = { if (state.changed) viewModel.send(MarkupEvent.Save) else onClose() }
 

@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.chayanforyou.scanner.core.ui.AppButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
+import io.github.chayanforyou.scanner.core.ui.AppRadio
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.ButtonSize
@@ -234,10 +234,7 @@ private fun AlbumRow(album: PhotoAlbum, selected: Boolean, onClick: () -> Unit) 
             Text(album.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${album.photos.size}", color = scheme.onSurface.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
         }
-        val ring = if (selected) Palette.BrandSoft else scheme.onSurface
-        Box(Modifier.offset(y = (-0.4).dp).size(18.dp).padding(1.35.dp).border(1.4.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
-            if (selected) Box(Modifier.size(7.6.dp).background(ring, CircleShape))
-        }
+        AppRadio(selected, Modifier.offset(y = (-0.4).dp).padding(1.35.dp), size = 15.3.dp, ring = 1.4.dp, dot = 7.6.dp, color = Palette.BrandSoft)
     }
     HorizontalDivider(color = scheme.secondaryContainer)
 }

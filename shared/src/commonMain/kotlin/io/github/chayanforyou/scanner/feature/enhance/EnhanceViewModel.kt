@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.scanner.core.common.ImportProgress
 import io.github.chayanforyou.scanner.core.common.MviViewModel
 import io.github.chayanforyou.scanner.core.common.attempt
-import io.github.chayanforyou.scanner.core.common.importFailure
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.model.PageEdits
 import io.github.chayanforyou.scanner.domain.model.ScanFilter
@@ -109,7 +108,6 @@ sealed interface EnhanceEffect {
     data class Saved(val pageIds: List<String>) : EnhanceEffect
     data object NoPagesLeft : EnhanceEffect
     data class ShowPage(val index: Int) : EnhanceEffect
-    data class Message(val text: String) : EnhanceEffect
 }
 
 internal fun reduceEnhance(state: EnhanceState, event: EnhanceEvent): EnhanceState = when (event) {
@@ -143,6 +141,7 @@ internal fun reduceEnhance(state: EnhanceState, event: EnhanceEvent): EnhanceSta
 class EnhanceViewModel(
     private val documentId: String,
     pageIds: List<String>,
+    notice: String?,
     private val documents: DocumentRepository,
     private val renderPreview: RenderPreview,
     private val editPage: EditPage,
@@ -160,6 +159,7 @@ class EnhanceViewModel(
     private var pageToShow: String? = null
 
     init {
+        notice?.let(::tell)
         documents.observeDocument(documentId).filterNotNull()
             .onEach { send(EnhanceEvent.DocumentLoaded(it.title, it.pageCount)) }
             .launchIn(viewModelScope)
@@ -214,18 +214,14 @@ class EnhanceViewModel(
         rendering?.cancel()
         sharpening?.cancel()
         val item = current.item ?: return
-        rendering = viewModelScope.launch {
-            attempt({
-                delay(pauseMillis)
-                if (!current.revealed) renderLargePreview(item.page, ScanFilter.Original)
-                renderLargePreview(item.page, item.look.filter, item.look.details)
-                ScanFilter.entries.forEach { renderThumbnail(item.page, it) }
-                renderLargePreview(item.page, ScanFilter.Original)
-                // A full render keeps the engine busy, so it waits for the previews, and for looks that are saved.
-                if (!current.hasUnsavedLooks) finishDrafts.inBackground()
-            }) {
-                emit(EnhanceEffect.Message("The preview could not be drawn"))
-            }
+        rendering = launchOrTell("The preview could not be drawn") {
+            delay(pauseMillis)
+            if (!current.revealed) renderLargePreview(item.page, ScanFilter.Original)
+            renderLargePreview(item.page, item.look.filter, item.look.details)
+            ScanFilter.entries.forEach { renderThumbnail(item.page, it) }
+            renderLargePreview(item.page, ScanFilter.Original)
+            // A full render keeps the engine busy, so it waits for the previews, and for looks that are saved.
+            if (!current.hasUnsavedLooks) finishDrafts.inBackground()
         }
     }
 
@@ -308,18 +304,16 @@ class EnhanceViewModel(
     }
 
     private fun addPages(uris: List<String>) = launchWork("The images could not be read") {
-        val result = importImages(uris, intoDocument = documentId) { done, total -> send(EnhanceEvent.ImportAdvanced(ImportProgress(done, total))) }
+        val result = importImages(uris, intoDocument = documentId) { send(EnhanceEvent.ImportAdvanced(it)) }
         includePages(result.pageIds)
-        if (result.failed > 0) emit(EnhanceEffect.Message(importFailure(result.failed, result.total)))
+        result.failureMessage?.let(::tell)
     }
 
-    private fun launchWork(failureMessage: String, work: suspend () -> Unit) {
-        viewModelScope.launch {
-            try {
-                attempt({ editing.withLock { work() } }) { emit(EnhanceEffect.Message(failureMessage)) }
-            } finally {
-                send(EnhanceEvent.WorkEnded)
-            }
+    private fun launchWork(failureMessage: String, work: suspend () -> Unit) = launchOrTell(failureMessage) {
+        try {
+            editing.withLock { work() }
+        } finally {
+            send(EnhanceEvent.WorkEnded)
         }
     }
 

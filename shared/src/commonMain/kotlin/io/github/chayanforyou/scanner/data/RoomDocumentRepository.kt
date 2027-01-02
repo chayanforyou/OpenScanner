@@ -5,7 +5,6 @@ import io.github.chayanforyou.scanner.data.db.DocumentEntity
 import io.github.chayanforyou.scanner.data.db.DocumentSummary
 import io.github.chayanforyou.scanner.data.db.PageEntity
 import io.github.chayanforyou.scanner.domain.model.Document
-import io.github.chayanforyou.scanner.domain.model.NormPoint
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.model.PageEdits
 import io.github.chayanforyou.scanner.domain.model.PageMarks
@@ -130,7 +129,7 @@ class RoomDocumentRepository(
         thumbnailFile = files.toStored(thumbnailPath),
         width = width,
         height = height,
-        quad = edits.quad.corners.joinToString(" ") { "${it.x} ${it.y}" },
+        quad = edits.quad.toFloatArray().joinToString(" "),
         quarterTurns = edits.quarterTurns.mod(4),
         filter = edits.filter.name,
         brightness = edits.brightness,
@@ -147,6 +146,5 @@ private val PageEntity.renders get() = setOf(processedFile, thumbnailFile) - ori
 
 private fun decodeQuad(text: String): Quad {
     val v = text.split(' ').mapNotNull { it.toFloatOrNull() }
-    if (v.size != 8) return Quad.Full
-    return Quad.fromCorners(List(4) { NormPoint(v[it * 2], v[it * 2 + 1]) })
+    return if (v.size == 8) Quad.fromValues(v::get) else Quad.Full
 }

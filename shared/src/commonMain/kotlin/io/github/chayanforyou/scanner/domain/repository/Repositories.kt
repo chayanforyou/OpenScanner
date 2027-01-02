@@ -80,6 +80,10 @@ internal const val PDF_PAGE = "page="
 /** Long edge in pixels a PDF page is drawn at: A4 at about 250 dpi. */
 internal const val PDF_PAGE_SIDE = 2900
 
+internal const val FILE_SCHEME = "file://"
+
+internal fun fileUri(path: String) = FILE_SCHEME + path
+
 /** One page to import. A photo still has to be cut to its page, a page of a PDF does not. */
 data class SourcePage(val uri: String, val isPhoto: Boolean)
 

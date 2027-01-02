@@ -5,7 +5,6 @@ import io.github.chayanforyou.scanner.domain.engine.Detection
 import io.github.chayanforyou.scanner.domain.engine.ImageSize
 import io.github.chayanforyou.scanner.domain.engine.ScanEngine
 import io.github.chayanforyou.scanner.domain.engine.ScanEngineException
-import io.github.chayanforyou.scanner.domain.model.NormPoint
 import io.github.chayanforyou.scanner.domain.model.PageEdits
 import io.github.chayanforyou.scanner.domain.model.Quad
 import io.github.chayanforyou.scanner.engine.nativelib.NativeScanCore
@@ -31,9 +30,8 @@ internal class OpenCvScanEngine : ScanEngine {
         maxSide: Int,
         jpegQuality: Int,
     ): ImageSize = run {
-        val quad = edits.quad.corners.flatMap { listOf(it.x, it.y) }.toFloatArray()
         NativeScanCore.render(
-            sourcePath, targetPath, quad, edits.quarterTurns, edits.filter.nativeId,
+            sourcePath, targetPath, edits.quad.toFloatArray(), edits.quarterTurns, edits.filter.nativeId,
             edits.brightness, edits.contrast, edits.details, maxSide, jpegQuality,
         ).toSize()
     }
@@ -53,7 +51,7 @@ internal class OpenCvScanEngine : ScanEngine {
     }
 
     private fun FloatArray.toDetection() =
-        Detection(Quad.fromCorners(List(4) { NormPoint(this[it * 2], this[it * 2 + 1]) }), this[8])
+        Detection(Quad.fromValues { this[it] }, this[8])
 
     private fun Long.toSize() = ImageSize((this ushr 32).toInt(), this.toInt())
 }

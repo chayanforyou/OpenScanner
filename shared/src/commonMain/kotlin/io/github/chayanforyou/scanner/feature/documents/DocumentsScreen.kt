@@ -12,18 +12,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,12 +42,15 @@ import io.github.chayanforyou.scanner.core.ui.AppMenu
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.scanner.core.ui.RenameDocumentDialog
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.TagsDialog
 import io.github.chayanforyou.scanner.core.ui.TextInputDialog
 import io.github.chayanforyou.scanner.core.ui.ToolButton
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
+import io.github.chayanforyou.scanner.core.ui.topCorners
 import io.github.chayanforyou.scanner.domain.model.Document
 import io.github.chayanforyou.scanner.domain.model.Folder
 import io.github.chayanforyou.scanner.feature.camera.ScanMode
@@ -68,7 +68,7 @@ fun DocumentsScreen(
     onOpenCamera: (ScanMode) -> Unit,
     onImportImages: () -> Unit,
     onImportFiles: () -> Unit,
-    onReviewPages: (documentId: String, pageIds: List<String>) -> Unit,
+    onReviewPages: (documentId: String, pageIds: List<String>, notice: String?) -> Unit,
     onExportDocument: (String) -> Unit,
     onPdfTools: () -> Unit,
     onPdfTool: (PdfTool) -> Unit,
@@ -78,20 +78,17 @@ fun DocumentsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
     var focusSearch by remember { mutableStateOf(false) }
     var importFilesTile by remember { mutableStateOf<Rect?>(null) }
     var scanButtonPlace by remember { mutableStateOf<Rect?>(null) }
 
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is DocumentsEffect.ReviewPages -> onReviewPages(effect.documentId, effect.pageIds)
-                is DocumentsEffect.Message -> snackbar.showSnackbar(effect.text)
-                DocumentsEffect.FolderGone -> onBack?.invoke()
-            }
+    OnEffects(viewModel) { effect ->
+        when (effect) {
+            is DocumentsEffect.ReviewPages -> onReviewPages(effect.documentId, effect.pageIds, effect.notice)
+            DocumentsEffect.FolderGone -> onBack?.invoke()
         }
     }
 
@@ -192,7 +189,7 @@ private fun ToolsTab(padding: PaddingValues, sections: List<Pair<String, List<To
         )
         Column(
             Modifier.fillMaxSize()
-                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer, topCorners(8.dp))
                 .verticalScroll(rememberScrollState()).padding(horizontal = Space.xl).padding(bottom = Space.xl),
         ) {
             ToolSections(sections)

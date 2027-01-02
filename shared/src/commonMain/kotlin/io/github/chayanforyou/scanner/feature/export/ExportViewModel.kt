@@ -2,7 +2,6 @@ package io.github.chayanforyou.scanner.feature.export
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.scanner.core.common.MviViewModel
-import io.github.chayanforyou.scanner.core.common.attempt
 import io.github.chayanforyou.scanner.domain.model.Destination
 import io.github.chayanforyou.scanner.domain.model.Document
 import io.github.chayanforyou.scanner.domain.model.ExportFormat
@@ -16,14 +15,12 @@ import io.github.chayanforyou.scanner.domain.repository.rememberSharedTo
 import io.github.chayanforyou.scanner.domain.usecase.ExportDocument
 import io.github.chayanforyou.scanner.domain.usecase.ExportRequest
 import io.github.chayanforyou.scanner.domain.usecase.SaveLongImage
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class ExportState(
     val document: Document? = null,
@@ -58,7 +55,6 @@ sealed interface ExportEvent {
 sealed interface ExportEffect {
     data class Deliver(val files: List<ExportedFile>, val destination: Destination) : ExportEffect
     data class SavedAsNew(val documentId: String) : ExportEffect
-    data class Message(val text: String) : ExportEffect
 }
 
 internal fun reduceExport(state: ExportState, event: ExportEvent): ExportState = when (event) {
@@ -103,7 +99,8 @@ class ExportViewModel(
         if (event is ExportEvent.SharedTo) settings.rememberSharedTo(event.app)
         if (event is ExportEvent.Renamed) viewModelScope.launch { documents.rename(documentId, event.title) }
         if (event is ExportEvent.SaveLongImage) work {
-            emit(saveLongImage(documentId, event.title)?.let(ExportEffect::SavedAsNew) ?: ExportEffect.Message("The long image could not be saved."))
+            val saved = saveLongImage(documentId, event.title)
+            if (saved != null) emit(ExportEffect.SavedAsNew(saved)) else tell("The long image could not be saved.")
         }
         if (event !is ExportEvent.Export) return
         val request = ExportRequest(documentId, current.format, current.pageSize, current.quality)
@@ -113,13 +110,11 @@ class ExportViewModel(
         }
     }
 
-    private fun work(task: suspend () -> Unit) {
-        viewModelScope.launch {
-            try {
-                attempt({ withContext(Dispatchers.Default) { task() } }) { emit(ExportEffect.Message("The export failed. Check free storage and try again.")) }
-            } finally {
-                send(ExportEvent.Ended)
-            }
+    private fun work(task: suspend () -> Unit) = launchOrTell("The export failed. Check free storage and try again.") {
+        try {
+            task()
+        } finally {
+            send(ExportEvent.Ended)
         }
     }
 }

@@ -16,6 +16,9 @@ data class Quad(
 ) {
     val corners: List<NormPoint> get() = listOf(topLeft, topRight, bottomRight, bottomLeft)
 
+    /** x and y of every corner, one after the other. */
+    fun toFloatArray(): FloatArray = corners.flatMap { listOf(it.x, it.y) }.toFloatArray()
+
     fun withCorner(index: Int, point: NormPoint): Quad =
         fromCorners(corners.toMutableList().also { it[index] = point.clamped() })
 
@@ -93,6 +96,8 @@ data class Quad(
         private const val MIN_AREA = 0.002f
 
         val Full = Quad(NormPoint(0f, 0f), NormPoint(1f, 0f), NormPoint(1f, 1f), NormPoint(0f, 1f))
+
+        fun fromValues(value: (index: Int) -> Float): Quad = fromCorners(List(4) { NormPoint(value(it * 2), value(it * 2 + 1)) })
 
         fun fromCorners(c: List<NormPoint>): Quad {
             require(c.size == 4) { "A quad needs 4 corners, got ${c.size}" }

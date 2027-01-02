@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.EmptyState
 import io.github.chayanforyou.scanner.core.ui.Space
+import io.github.chayanforyou.scanner.domain.model.withPagesNewestFirst
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.scanner.feature.documents.DocumentLine
 import io.github.chayanforyou.scanner.feature.documents.ToolItem
@@ -41,7 +42,7 @@ fun PdfToolsScreen(onOpen: (PdfTool) -> Unit, onBack: () -> Unit) {
 @Composable
 fun PickDocumentScreen(tool: PdfTool, documents: DocumentRepository, onPicked: (documentId: String) -> Unit, onBack: () -> Unit) {
     val all by remember { documents.observeDocuments() }.collectAsStateWithLifecycle(null)
-    val usable = all?.filter { it.pageCount > 0 }?.sortedByDescending { it.updatedAt }
+    val usable = all?.withPagesNewestFirst()
     Scaffold(topBar = { AppTopBar(tool.label, onBack) }) { padding ->
         if (usable?.isEmpty() == true) EmptyState("No documents yet", "Scan or import a document first.", Modifier.padding(padding))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {

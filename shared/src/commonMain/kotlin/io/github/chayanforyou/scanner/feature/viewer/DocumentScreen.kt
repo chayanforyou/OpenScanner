@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -49,6 +47,7 @@ import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
 import io.github.chayanforyou.scanner.core.ui.ImportingPage
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.PAGE_TILE_RATIO
 import io.github.chayanforyou.scanner.core.ui.PageNumber
 import io.github.chayanforyou.scanner.core.ui.PageSheet
@@ -60,9 +59,9 @@ import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.TagsDialog
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.dashedBorder
-import io.github.chayanforyou.scanner.core.ui.dashes
 import io.github.chayanforyou.scanner.core.ui.picturesOf
 import io.github.chayanforyou.scanner.core.ui.rememberGallerySaver
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.core.ui.tagEdge
 import io.github.chayanforyou.scanner.core.ui.tagInk
 import io.github.chayanforyou.scanner.core.ui.tagLabel
@@ -92,12 +91,12 @@ fun DocumentScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     var layout by rememberSaveable { mutableStateOf(if (startsAsGrid) PageLayout.Grid else PageLayout.List) }
     var dialog by remember { mutableStateOf<DocumentDialog?>(null) }
     var saved by remember { mutableStateOf(false) }
     val saveToGallery = rememberGallerySaver { done -> if (done) saved = true else send(ViewerEvent.SavingPageFailed) }
-    ViewerEffects(viewModel, snackbar, onDocumentGone = onBack)
+    OnEffects(viewModel) { onBack() }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },

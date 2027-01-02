@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.scanner.core.common.ImportProgress
 import io.github.chayanforyou.scanner.core.common.MviViewModel
 import io.github.chayanforyou.scanner.core.common.attempt
-import io.github.chayanforyou.scanner.core.common.importFailure
 import io.github.chayanforyou.scanner.domain.engine.CameraFrame
 import io.github.chayanforyou.scanner.domain.engine.ScanEngine
 import io.github.chayanforyou.scanner.domain.engine.ScanEngineException
@@ -19,6 +18,7 @@ import io.github.chayanforyou.scanner.domain.repository.IdGenerator
 import io.github.chayanforyou.scanner.domain.repository.ImageImporter
 import io.github.chayanforyou.scanner.domain.repository.ImageStore
 import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
+import io.github.chayanforyou.scanner.domain.repository.fileUri
 import io.github.chayanforyou.scanner.domain.usecase.CopyCards
 import io.github.chayanforyou.scanner.domain.usecase.ImportImages
 import io.github.chayanforyou.scanner.domain.usecase.PhotoContent
@@ -155,8 +155,7 @@ sealed interface CameraEvent {
 
 sealed interface CameraEffect {
     data class TakePhoto(val targetPath: String) : CameraEffect
-    data class ReviewPages(val documentId: String, val pageIds: List<String>, val mode: ScanMode, val addsWatermark: Boolean = false) : CameraEffect
-    data class Message(val text: String) : CameraEffect
+    data class ReviewPages(val documentId: String, val pageIds: List<String>, val mode: ScanMode, val addsWatermark: Boolean = false, val notice: String? = null) : CameraEffect
 }
 
 internal fun reduceCamera(state: CameraState, event: CameraEvent): CameraState = when (event) {
@@ -257,7 +256,7 @@ class CameraViewModel(
             CameraEvent.BorderAccepted -> importPhotos()
             is CameraEvent.SheetArranged, is CameraEvent.SidesChanged, is CameraEvent.SheetFilterChosen -> drawSheet()
             is CameraEvent.SheetAccepted -> importSheet(event.addsWatermark)
-            CameraEvent.PhotoFailed -> emit(CameraEffect.Message("The photo could not be taken"))
+            CameraEvent.PhotoFailed -> tell("The photo could not be taken")
             CameraEvent.BatchFinished -> importPhotos()
             is CameraEvent.ImagesPicked -> viewModelScope.launch { import(event.uris, current.pageContent, title = current.scanMode.title?.let(clock::newDocumentTitle)) }
             else -> Unit
@@ -267,17 +266,15 @@ class CameraViewModel(
     private val CameraState.pageContent get() = if (scanMode == ScanMode.Erase) PhotoContent.AsItIs else PhotoContent.Page
 
     private fun findBorder(photo: String) {
-        viewModelScope.launch {
-            val upright = images.previewPath("photo_${ids.newId()}.jpg")
-            attempt({
-                importer.import("file://$photo", upright)
-                send(CameraEvent.BorderFound(upright, engine.detectPage(upright).quad))
-                images.delete(photo)
-            }) {
-                images.delete(upright)
-                retake()
-                emit(CameraEffect.Message("The photo could not be read. Try again."))
-            }
+        val upright = images.previewPath("photo_${ids.newId()}.jpg")
+        fun giveUp() {
+            images.delete(upright)
+            retake()
+        }
+        launchOrTell("The photo could not be read. Try again.", ::giveUp) {
+            importer.import(fileUri(photo), upright)
+            send(CameraEvent.BorderFound(upright, engine.detectPage(upright).quad))
+            images.delete(photo)
         }
     }
 
@@ -292,7 +289,7 @@ class CameraViewModel(
     }
 
     private fun importPhotos() {
-        val photos = current.photos.map { "file://$it" }
+        val photos = current.photos.map(::fileUri)
         viewModelScope.launch {
             when {
                 current.scanMode == ScanMode.IdCards -> arrangeCard(photos)
@@ -312,7 +309,7 @@ class CameraViewModel(
             send(CameraEvent.SheetArranged(clock.newDocumentTitle(card.label), sides))
             unused.forEach(images::delete)
         }) {
-            emit(CameraEffect.Message("The card could not be copied. Try again."))
+            tell("The card could not be copied. Try again.")
             if (sheet != null) send(CameraEvent.SheetArranged(sheet.title, sheet.sides)) else giveUp()
         }
     }
@@ -321,13 +318,11 @@ class CameraViewModel(
         val sheet = current.sheet ?: return
         val card = current.card
         drawing?.cancel()
-        drawing = viewModelScope.launch {
-            attempt({
-                val drawn = copyCards.drawSheet(sheet.sides, card, sheet.filter)
-                send(CameraEvent.SheetDrawn(drawn, sheet.plain))
-                sheet.drawn?.let(images::delete)
-                if (sheet.plain == null) send(CameraEvent.SheetDrawn(drawn, copyCards.drawSheet(sheet.sides, card, ScanFilter.Original)))
-            }) { emit(CameraEffect.Message("The sheet could not be drawn")) }
+        drawing = launchOrTell("The sheet could not be drawn") {
+            val drawn = copyCards.drawSheet(sheet.sides, card, sheet.filter)
+            send(CameraEvent.SheetDrawn(drawn, sheet.plain))
+            sheet.drawn?.let(images::delete)
+            if (sheet.plain == null) send(CameraEvent.SheetDrawn(drawn, copyCards.drawSheet(sheet.sides, card, ScanFilter.Original)))
         }
     }
 
@@ -337,21 +332,24 @@ class CameraViewModel(
             val sheet = current.sheet
             val drawn = sheet?.drawn
             if (drawn == null) send(CameraEvent.ImportFailed)
-            else import(listOf("file://$drawn"), PhotoContent.AsItIs, title = sheet.title, addsWatermark = addsWatermark)
+            else import(listOf(fileUri(drawn)), PhotoContent.AsItIs, title = sheet.title, addsWatermark = addsWatermark)
         }
     }
 
-    private suspend fun import(sources: List<String>, content: PhotoContent, quad: Quad? = null, title: String? = null, addsWatermark: Boolean = false, asDrafts: Boolean = false) {
+    private suspend fun import(sources: List<String>, content: PhotoContent, quad: Quad? = null, title: String? = null, addsWatermark: Boolean = false, asDrafts: Boolean = false) = attempt({
         val cut = PhotoCut(quad, filter = ScanFilter.Original.takeIf { current.scanMode == ScanMode.Text })
-        val result = importImages(sources, target.documentId, target.folderId, content, cut, title, asDrafts) { done, total -> send(CameraEvent.ImportAdvanced(ImportProgress(done, total))) }
-        if (result.failed > 0) emit(CameraEffect.Message(importFailure(result.failed, result.total)))
+        val result = importImages(sources, target.documentId, target.folderId, content, cut, title, asDrafts) { send(CameraEvent.ImportAdvanced(it)) }
         val documentId = result.documentId
         if (documentId != null && result.pageIds.isNotEmpty()) {
             target.replacesPage?.let { replacePage(documentId, it, result.pageIds) }
-            emit(CameraEffect.ReviewPages(documentId, result.pageIds, current.scanMode, addsWatermark))
+            emit(CameraEffect.ReviewPages(documentId, result.pageIds, current.scanMode, addsWatermark, result.failureMessage))
         } else {
+            result.failureMessage?.let(::tell)
             giveUp()
         }
+    }) {
+        tell("The pages could not be stored. Check free storage and try again.")
+        giveUp()
     }
 
     private fun giveUp() {

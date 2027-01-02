@@ -10,6 +10,9 @@ import io.github.chayanforyou.scanner.domain.pdf.readJpegInfo
 import io.github.chayanforyou.scanner.domain.repository.IdGenerator
 import io.github.chayanforyou.scanner.domain.repository.ImageImporter
 import io.github.chayanforyou.scanner.domain.repository.ImageStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 
 private const val CARD_SIDE = 1800
 
@@ -24,13 +27,13 @@ class CopyCards(
     private fun newPath(name: String) = images.previewPath("${name}_${ids.newId()}.jpg")
 
     /** Finds the card in a photo. The side keeps an upright copy of the photo. */
-    suspend fun findCard(photo: String, card: CardKind): CardSide {
+    suspend fun findCard(photo: String, card: CardKind): CardSide = withContext(Dispatchers.IO) {
         val upright = newPath("side")
         try {
             importer.import(photo, upright)
-            val aspect = readJpegInfo(images.read(upright)).run { width.toFloat() / height }
-            return CardSide(upright, card.cut(engine.detectPage(upright).takeIf { it.found }?.quad, aspect))
-        } catch (e: Exception) {
+            val aspect = readJpegInfo(images.read(upright)).aspectRatio
+            CardSide(upright, card.cut(engine.detectPage(upright).takeIf { it.found }?.quad, aspect))
+        } catch (e: Throwable) {
             images.delete(upright)
             throw e
         }

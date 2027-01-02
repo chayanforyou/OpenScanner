@@ -44,7 +44,7 @@ class RenderPage(private val engine: ScanEngine, private val images: ImageStore,
 class EditPage(private val documents: DocumentRepository, private val renderPage: RenderPage) {
     private val rendering = Mutex()
 
-    suspend operator fun invoke(pageId: String, change: (PageEdits) -> PageEdits) = rendering.withLock {
+    suspend operator fun invoke(pageId: String, change: (PageEdits) -> PageEdits): Unit = rendering.withLock {
         val page = documents.page(pageId) ?: return
         val edits = change(page.edits)
         if (edits == page.edits && !page.isDraft) return
@@ -59,39 +59,50 @@ class EditPage(private val documents: DocumentRepository, private val renderPage
 class FinishDrafts(private val documents: DocumentRepository, private val editPage: EditPage, dispatcher: CoroutineDispatcher) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
-    suspend operator fun invoke(documentId: String) = finish(documents.pages(documentId).filter { it.isDraft })
+    suspend operator fun invoke(documentId: String) = documents.pages(documentId).filter { it.isDraft }.forEach { finish(it) }
 
     fun inBackground() {
         scope.launch {
             // What fails here stays a draft and is tried again later.
-            attempt({ finish(documents.drafts()) }) {}
+            attempt({ documents.drafts() }) { emptyList() }.forEach { attempt({ finish(it) }) {} }
         }
     }
 
-    private suspend fun finish(drafts: List<Page>) = drafts.forEach { page -> editPage(page.id) { it } }
+    private suspend fun finish(draft: Page) = editPage(draft.id) { it }
 }
 
 /** Small renders of one page, used by the filter strip and the live preview. */
 class RenderPreview(private val engine: ScanEngine, private val images: ImageStore, private val painter: MarkPainter) {
+    private val rendering = Mutex()
+
     /** Brightness and contrast are left out: the UI applies them live with the same formula the engine uses. */
     suspend operator fun invoke(page: Page, filter: ScanFilter, details: Int, maxSide: Int): String {
         val edits = page.edits.copy(filter = filter, brightness = 0, contrast = 0, details = details)
-        val path = images.previewPath("${page.id}_${edits.hashCode().toUInt()}_$maxSide.jpg")
-        if (images.size(path) <= 0L) {
+        return cached("${page.id}_${edits.hashCode().toUInt()}_$maxSide.jpg") { path ->
             val size = engine.render(page.originalPath, path, edits, maxSide, 85)
             val marks = edits.marks.turnedTo(edits.quarterTurns, size.aspectRatio).items
             if (marks.isNotEmpty()) painter.paint(path, marks, jpegQuality = 85)
         }
-        return path
     }
 
     /** The page as it is stored, but free of the marks on it. */
     suspend fun withoutMarks(page: Page): String {
         if (page.edits.marks.items.isEmpty()) return page.processedPath
         val edits = page.edits.copy(marks = PageMarks())
-        val path = images.previewPath("${page.id}_${edits.hashCode().toUInt()}_unmarked.jpg")
-        if (images.size(path) <= 0L) engine.render(page.originalPath, path, edits, UNMARKED_SIDE, 90)
-        return path
+        return cached("${page.id}_${edits.hashCode().toUInt()}_unmarked.jpg") { engine.render(page.originalPath, it, edits, UNMARKED_SIDE, 90) }
+    }
+
+    /** A file that is there counts as finished, so one that was given up half way must go. */
+    private suspend fun cached(name: String, draw: suspend (path: String) -> Unit): String = rendering.withLock {
+        val path = images.previewPath(name)
+        if (images.size(path) > 0L) return path
+        try {
+            draw(path)
+        } catch (e: Throwable) {
+            images.delete(path)
+            throw e
+        }
+        path
     }
 
     private companion object {

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +35,7 @@ import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.barTitle
 import io.github.chayanforyou.scanner.core.ui.polygon
+import io.github.chayanforyou.scanner.core.ui.topCorners
 import io.github.chayanforyou.scanner.domain.model.Guide
 import kotlin.math.roundToInt
 
@@ -93,7 +93,7 @@ private val FileKinds = listOf("PDF" to Palette.ToolRed, "JPG" to Palette.ToolAm
 /** The upper part of a phone that lists files. */
 @Composable
 private fun PhoneWithFiles(modifier: Modifier) {
-    val outline = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    val outline = topCorners(20.dp)
     Column(
         modifier.size(192.dp, 167.dp).clipToBounds().background(Palette.White, outline).border(4.dp, Palette.Black, outline)
             .padding(start = 26.dp, top = 19.dp),

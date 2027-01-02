@@ -34,10 +34,7 @@ sealed interface CropEvent {
     data object SaveFailed : CropEvent
 }
 
-sealed interface CropEffect {
-    data object Saved : CropEffect
-    data class Message(val text: String) : CropEffect
-}
+data object CropSaved
 
 internal fun reduceCrop(state: CropState, event: CropEvent): CropState = when (event) {
     is CropEvent.Loaded -> state.copy(item = event.page.let { CropItem(it, it.edits.quad, it.edits.quarterTurns) })
@@ -56,7 +53,7 @@ class CropViewModel(
     private val documents: DocumentRepository,
     private val engine: ScanEngine,
     private val editPage: EditPage,
-) : MviViewModel<CropState, CropEvent, CropEffect>(CropState(), ::reduceCrop) {
+) : MviViewModel<CropState, CropEvent, CropSaved>(CropState(), ::reduceCrop) {
     init {
         viewModelScope.launch {
             documents.page(pageId)?.let { send(CropEvent.Loaded(it)) }
@@ -72,29 +69,20 @@ class CropViewModel(
     }
 
     private fun detect() {
-        val page = current.item?.page ?: return
+        val photo = current.item?.page?.originalPath ?: return send(CropEvent.Detected(null))
         viewModelScope.launch {
-            val found = attempt({
-                engine.detectPage(page.originalPath)
-            }) {
-                null
-            }
+            val found = attempt({ engine.detectPage(photo) }) { null }
             send(CropEvent.Detected(found?.quad?.takeIf { found.found }))
-            if (found?.found != true) emit(CropEffect.Message("No page edges found. Drag the corners instead."))
+            if (found?.found != true) tell("No page edges found. Drag the corners instead.")
         }
     }
 
     private fun save() {
-        viewModelScope.launch {
-            attempt({
-                current.item?.takeIf { it.changed }?.let { item ->
-                    editPage(item.page.id) { it.copy(quad = item.quad, quarterTurns = item.turns) }
-                }
-                emit(CropEffect.Saved)
-            }) {
-                send(CropEvent.SaveFailed)
-                emit(CropEffect.Message("The crop could not be saved. Check free storage and try again."))
+        launchOrTell("The crop could not be saved. Check free storage and try again.", { send(CropEvent.SaveFailed) }) {
+            current.item?.takeIf { it.changed }?.let { item ->
+                editPage(item.page.id) { it.copy(quad = item.quad, quarterTurns = item.turns) }
             }
+            emit(CropSaved)
         }
     }
 }

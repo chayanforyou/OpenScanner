@@ -5,6 +5,8 @@ import io.github.chayanforyou.scanner.domain.repository.AppClock
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.scanner.domain.repository.IdGenerator
 import io.github.chayanforyou.scanner.domain.repository.ImageStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -15,7 +17,7 @@ class CopyPages(
     private val ids: IdGenerator,
     private val clock: AppClock,
 ) {
-    suspend operator fun invoke(pages: List<Page>, folderId: String?, tags: List<String> = emptyList()): String {
+    suspend operator fun invoke(pages: List<Page>, folderId: String?, tags: List<String> = emptyList()): String = withContext(Dispatchers.IO) {
         val documentId = documents.createDocument(clock.newDocumentTitle(), folderId)
         try {
             pages.forEach { documents.appendPage(copy(it, documentId)) }
@@ -24,7 +26,7 @@ class CopyPages(
             withContext(NonCancellable) { documents.delete(setOf(documentId)) }
             throw e
         }
-        return documentId
+        documentId
     }
 
     private fun copy(page: Page, documentId: String): Page {

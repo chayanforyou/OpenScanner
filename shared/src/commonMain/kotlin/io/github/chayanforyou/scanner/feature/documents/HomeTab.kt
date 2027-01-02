@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,6 +37,7 @@ import io.github.chayanforyou.scanner.core.ui.ButtonSize
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.SearchBox
 import io.github.chayanforyou.scanner.core.ui.Space
+import io.github.chayanforyou.scanner.core.ui.topCorners
 import io.github.chayanforyou.scanner.domain.model.Document
 
 private const val RECENT_LIMIT = 10
@@ -74,7 +74,7 @@ internal fun HomeTab(
                 Box(Modifier.background(scheme.background)) {
                     Row(
                         Modifier.fillMaxWidth().height(48.dp)
-                            .background(scheme.surfaceContainer, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                            .background(scheme.surfaceContainer, topCorners(8.dp))
                             .padding(start = Space.l, top = 18.dp),
                     ) {
                         Text("Recents", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)

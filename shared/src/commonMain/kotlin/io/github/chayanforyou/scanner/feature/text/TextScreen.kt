@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +42,7 @@ import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.PageStepper
 import io.github.chayanforyou.scanner.core.ui.ReadingOverlay
 import io.github.chayanforyou.scanner.core.ui.SheetAction
@@ -54,6 +54,7 @@ import io.github.chayanforyou.scanner.core.ui.fadingSides
 import io.github.chayanforyou.scanner.core.ui.plainTextClip
 import io.github.chayanforyou.scanner.core.ui.readingText
 import io.github.chayanforyou.scanner.core.ui.rememberFileDelivery
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.core.ui.rememberTextSharer
 import io.github.chayanforyou.scanner.domain.model.Destination
 import io.github.chayanforyou.scanner.domain.usecase.TextFormat
@@ -66,7 +67,7 @@ private enum class Panel { Proofread, Languages, Word, Share, Discard, DiscardRe
 fun TextScreen(viewModel: TextViewModel, asWord: Boolean, newScan: Boolean, onSaved: () -> Unit, onClose: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     val deliver = rememberFileDelivery(snackbar)
     val shareText = rememberTextSharer()
     val clipboard = LocalClipboard.current
@@ -87,14 +88,11 @@ fun TextScreen(viewModel: TextViewModel, asWord: Boolean, newScan: Boolean, onSa
     LaunchedEffect(fields) {
         fields.forEach { (id, field) -> launch { snapshotFlow { field.text.toString() }.collect { send(TextEvent.TextChanged(id, it)) } } }
     }
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                TextEffect.Saved -> onSaved()
-                TextEffect.Closed -> onClose()
-                is TextEffect.Deliver -> deliver(listOf(effect.file), effect.destination)
-                is TextEffect.Message -> launch { snackbar.showSnackbar(effect.text) }
-            }
+    OnEffects(viewModel) { effect ->
+        when (effect) {
+            TextEffect.Saved -> onSaved()
+            TextEffect.Closed -> onClose()
+            is TextEffect.Deliver -> deliver(listOf(effect.file), effect.destination)
         }
     }
     BackAction(onBack = leave)

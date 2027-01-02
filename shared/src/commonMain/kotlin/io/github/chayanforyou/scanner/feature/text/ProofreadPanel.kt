@@ -3,11 +3,9 @@ package io.github.chayanforyou.scanner.feature.text
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,13 +15,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,11 +37,12 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BackAction
+import io.github.chayanforyou.scanner.core.ui.Hint
 import io.github.chayanforyou.scanner.core.ui.PageStepper
 import io.github.chayanforyou.scanner.core.ui.Space
+import io.github.chayanforyou.scanner.core.ui.topCorners
 import io.github.chayanforyou.scanner.domain.model.NormPoint
 import io.github.chayanforyou.scanner.domain.model.Page
 import io.github.chayanforyou.scanner.domain.model.PageText
@@ -67,13 +63,7 @@ internal fun ProofreadPanel(state: TextState, field: TextFieldState, onShowPage:
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.imePadding()) {
             AppTopBar("Proofread", onClose)
-            Row(
-                Modifier.fillMaxWidth().height(40.dp).padding(horizontal = Space.l), Arrangement.spacedBy(Space.xs), Alignment.CenterVertically,
-            ) {
-                val color = MaterialTheme.colorScheme.onSurfaceVariant
-                Icon(AppIcons.Info, null, Modifier.size(16.dp), tint = color)
-                Text("Tap text to locate extraction results.", color = color, style = MaterialTheme.typography.bodySmall)
-            }
+            Hint("Tap text to locate extraction results.", Modifier.fillMaxWidth().height(40.dp).padding(horizontal = Space.l))
             Box(Modifier.weight(1f)) {
                 MarkedPage(page, text.spots, text.spotAt(field.selection.start)) { spot ->
                     focus.requestFocus()
@@ -84,7 +74,7 @@ internal fun ProofreadPanel(state: TextState, field: TextFieldState, onShowPage:
                 }
             }
             Box(
-                Modifier.weight(1f).background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                Modifier.weight(1f).background(MaterialTheme.colorScheme.background, topCorners())
                     .navigationBarsPadding().padding(Space.l),
             ) { ReadText(field, focus) }
         }

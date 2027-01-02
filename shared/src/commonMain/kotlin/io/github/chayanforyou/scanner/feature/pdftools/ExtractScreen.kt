@@ -1,58 +1,43 @@
 package io.github.chayanforyou.scanner.feature.pdftools
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.chayanforyou.scanner.core.common.count
-import io.github.chayanforyou.scanner.core.ui.AppButton
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
+import io.github.chayanforyou.scanner.core.ui.BottomButton
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
-import io.github.chayanforyou.scanner.core.ui.ButtonSize
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.SelectablePageTile
 import io.github.chayanforyou.scanner.core.ui.Space
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 
 @Composable
 fun ExtractScreen(viewModel: ExtractViewModel, onExtracted: (documentId: String) -> Unit, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is ExtractEffect.Extracted -> onExtracted(effect.documentId)
-                is ExtractEffect.Message -> snackbar.showSnackbar(effect.text)
-            }
-        }
-    }
+    val snackbar = rememberMessages(viewModel)
+    OnEffects(viewModel) { onExtracted(it.documentId) }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = { AppTopBar("Select Pages", onBack) },
         bottomBar = {
-            Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding().padding(Space.l)) {
-                AppButton(
-                    if (state.chosen.isEmpty()) "Extract" else "Extract ${count(state.chosen.size, "page")}",
-                    { viewModel.send(ExtractEvent.Extract) }, Modifier.fillMaxWidth(), enabled = state.chosen.isNotEmpty(), size = ButtonSize.Tall,
-                )
-            }
+            BottomButton(
+                if (state.chosen.isEmpty()) "Extract" else "Extract ${count(state.chosen.size, "page")}",
+                { viewModel.send(ExtractEvent.Extract) }, enabled = state.chosen.isNotEmpty(),
+            )
         },
     ) { padding ->
         LazyVerticalGrid(

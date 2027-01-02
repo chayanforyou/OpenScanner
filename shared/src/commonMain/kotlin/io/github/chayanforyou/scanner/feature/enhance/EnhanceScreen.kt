@@ -38,7 +38,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,6 +87,7 @@ import io.github.chayanforyou.scanner.core.ui.DeletePagesDialog
 import io.github.chayanforyou.scanner.core.ui.DiscardScansDialog
 import io.github.chayanforyou.scanner.core.ui.FilterChoice
 import io.github.chayanforyou.scanner.core.ui.FilterIconTile
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.PageLoader
 import io.github.chayanforyou.scanner.core.ui.PageStepper
 import io.github.chayanforyou.scanner.core.ui.Palette
@@ -103,6 +103,7 @@ import io.github.chayanforyou.scanner.core.ui.ZoomState
 import io.github.chayanforyou.scanner.core.ui.choice
 import io.github.chayanforyou.scanner.core.ui.dashedBorder
 import io.github.chayanforyou.scanner.core.ui.fadingSides
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.core.ui.toneFilter
 import io.github.chayanforyou.scanner.core.ui.zoomGestures
 import io.github.chayanforyou.scanner.core.ui.zoomed
@@ -137,7 +138,7 @@ fun EnhanceScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     val addsPages = afterImport && fromCamera && mode == ScanMode.Document
     val pager = rememberPagerState { if (addsPages && state.items.isNotEmpty()) state.items.size + 1 else state.items.size }
     val onAddCard = addsPages && state.items.isNotEmpty() && pager.currentPage >= state.items.size
@@ -161,17 +162,14 @@ fun EnhanceScreen(
     }
     BackAction(onBack = leave)
 
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is EnhanceEffect.Saved -> onSaved(effect.pageIds)
-                is EnhanceEffect.ShowPage -> {
-                    snapshotFlow { state.items.size }.first { it > effect.index }
-                    pager.scrollToPage(effect.index)
-                }
-                EnhanceEffect.NoPagesLeft -> if (discarding) onDiscarded() else onBack()
-                is EnhanceEffect.Message -> snackbar.showSnackbar(effect.text)
+    OnEffects(viewModel) { effect ->
+        when (effect) {
+            is EnhanceEffect.Saved -> onSaved(effect.pageIds)
+            is EnhanceEffect.ShowPage -> {
+                snapshotFlow { state.items.size }.first { it > effect.index }
+                pager.scrollToPage(effect.index)
             }
+            EnhanceEffect.NoPagesLeft -> if (discarding) onDiscarded() else onBack()
         }
     }
     // A new page takes the place of the card that adds it, so the same index can turn into a page.

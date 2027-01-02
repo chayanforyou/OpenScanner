@@ -67,6 +67,9 @@ data class Document(
     val tags: List<String>,
 )
 
+/** A document has no pages while its first one is still being imported. */
+fun List<Document>.withPagesNewestFirst(): List<Document> = filter { it.pageCount > 0 }.sortedByDescending { it.updatedAt }
+
 data class Folder(
     val id: String,
     val name: String,

@@ -5,7 +5,6 @@ import io.github.chayanforyou.scanner.domain.engine.Detection
 import io.github.chayanforyou.scanner.domain.engine.ImageSize
 import io.github.chayanforyou.scanner.domain.engine.ScanEngine
 import io.github.chayanforyou.scanner.domain.engine.ScanEngineException
-import io.github.chayanforyou.scanner.domain.model.NormPoint
 import io.github.chayanforyou.scanner.domain.model.PageEdits
 import io.github.chayanforyou.scanner.domain.model.Quad
 import io.github.chayanforyou.scanner.engine.core.scanner_clear_paper
@@ -68,12 +67,11 @@ internal class IosScanEngine : ScanEngine {
         maxSide: Int,
         jpegQuality: Int,
     ): ImageSize = native { error ->
-        val quad = edits.quad.corners.flatMap { listOf(it.x, it.y) }.toFloatArray()
         val width = alloc<IntVar>()
         val height = alloc<IntVar>()
         check(
             scanner_render(
-                sourcePath, targetPath, quad.refTo(0), edits.quarterTurns, edits.filter.nativeId,
+                sourcePath, targetPath, edits.quad.toFloatArray().refTo(0), edits.quarterTurns, edits.filter.nativeId,
                 edits.brightness, edits.contrast, edits.details, maxSide, jpegQuality, width.ptr, height.ptr, error, ERROR_SIZE,
             ),
             error,
@@ -101,7 +99,7 @@ internal class IosScanEngine : ScanEngine {
         withContext(dispatcher) { memScoped { block(allocArray(ERROR_SIZE)) } }
 
     private fun CPointer<FloatVar>.toDetection() =
-        Detection(Quad.fromCorners(List(4) { NormPoint(this[it * 2], this[it * 2 + 1]) }), this[8])
+        Detection(Quad.fromValues { this[it] }, this[8])
 
     private fun check(ok: Int, error: CPointer<ByteVar>) {
         if (ok == 0) throw ScanEngineException(error.toKString())

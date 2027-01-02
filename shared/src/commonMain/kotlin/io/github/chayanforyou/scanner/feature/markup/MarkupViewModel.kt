@@ -104,10 +104,7 @@ sealed interface MarkupEvent {
     data object SavingFailed : MarkupEvent
 }
 
-sealed interface MarkupEffect {
-    data object Saved : MarkupEffect
-    data class Message(val text: String) : MarkupEffect
-}
+data object MarkupSaved
 
 internal fun reduceMarkup(state: MarkupState, event: MarkupEvent): MarkupState = when (event) {
     is MarkupEvent.Loaded -> state.copy(title = event.title, pages = event.pages, startIndex = event.startIndex, selected = event.pages.firstOrNull()?.watermarkPlace().takeIf { state.tool == MarkupTool.Watermark })
@@ -218,11 +215,11 @@ class MarkupViewModel(
     private val matchLetters: MatchLetters,
     private val settings: SettingsRepository,
     private val finishDrafts: FinishDrafts,
-) : MviViewModel<MarkupState, MarkupEvent, MarkupEffect>(MarkupState(tool), ::reduceMarkup) {
+) : MviViewModel<MarkupState, MarkupEvent, MarkupSaved>(MarkupState(tool), ::reduceMarkup) {
     private var stored: Map<String, List<Mark>> = emptyMap()
 
     init {
-        viewModelScope.launch { load() }
+        launchOrTell("The pages could not be opened. Check free storage and try again.", { send(MarkupEvent.ReadingFailed) }) { load() }
         viewModelScope.launch { send(MarkupEvent.SignaturesLoaded(signatures.all())) }
     }
 
@@ -240,7 +237,7 @@ class MarkupViewModel(
                 if (current.tool == MarkupTool.Reword) readLines(marked.page, path)
             }) {
                 send(MarkupEvent.ReadingFailed)
-                emit(MarkupEffect.Message("The page could not be opened"))
+                tell("The page could not be opened")
             }
         }
     }
@@ -259,15 +256,10 @@ class MarkupViewModel(
         }
     }
 
-    private fun save() = viewModelScope.launch {
-        attempt({
-            current.pages.filter { it.marks != stored[it.page.id] }.forEach { marked ->
-                editPage(marked.page.id) { it.copy(marks = PageMarks(marked.marks, it.quarterTurns)) }
-            }
-            emit(MarkupEffect.Saved)
-        }) {
-            send(MarkupEvent.SavingFailed)
-            emit(MarkupEffect.Message("The page could not be saved. Check free storage and try again."))
+    private fun save() = launchOrTell("The page could not be saved. Check free storage and try again.", { send(MarkupEvent.SavingFailed) }) {
+        current.pages.filter { it.marks != stored[it.page.id] }.forEach { marked ->
+            editPage(marked.page.id) { it.copy(marks = PageMarks(marked.marks, it.quarterTurns)) }
         }
+        emit(MarkupSaved)
     }
 }

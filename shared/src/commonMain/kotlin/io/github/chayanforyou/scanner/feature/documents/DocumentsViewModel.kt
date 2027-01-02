@@ -3,10 +3,11 @@ package io.github.chayanforyou.scanner.feature.documents
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.scanner.core.common.ImportProgress
 import io.github.chayanforyou.scanner.core.common.MviViewModel
-import io.github.chayanforyou.scanner.core.common.importFailure
+import io.github.chayanforyou.scanner.core.common.toggled
 import io.github.chayanforyou.scanner.domain.model.Document
 import io.github.chayanforyou.scanner.domain.model.DocumentSort
 import io.github.chayanforyou.scanner.domain.model.Folder
+import io.github.chayanforyou.scanner.domain.model.withPagesNewestFirst
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.scanner.domain.repository.FolderRepository
 import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
@@ -33,7 +34,7 @@ data class DocumentsState(
     val allSelected: Boolean get() = selection.isNotEmpty() && selection == visibleIds
 
     val recent: List<Document> by lazy(LazyThreadSafetyMode.NONE) {
-        documents.filter { it.pageCount > 0 }.sortedByDescending { it.updatedAt }
+        documents.withPagesNewestFirst()
     }
 
     /** The top level lists loose documents; searching from there covers every folder. */
@@ -81,8 +82,7 @@ sealed interface DocumentsEvent {
 }
 
 sealed interface DocumentsEffect {
-    data class ReviewPages(val documentId: String, val pageIds: List<String>) : DocumentsEffect
-    data class Message(val text: String) : DocumentsEffect
+    data class ReviewPages(val documentId: String, val pageIds: List<String>, val notice: String?) : DocumentsEffect
     data object FolderGone : DocumentsEffect
 }
 
@@ -98,7 +98,7 @@ internal fun reduceDocuments(state: DocumentsState, event: DocumentsEvent): Docu
     is DocumentsEvent.SortChosen -> state.copy(sort = event.sort)
     DocumentsEvent.LayoutToggled -> state.copy(grid = !state.grid)
     is DocumentsEvent.SelectionToggled ->
-        state.copy(selecting = true, selection = if (event.id in state.selection) state.selection - event.id else state.selection + event.id)
+        state.copy(selecting = true, selection = state.selection.toggled(event.id))
     DocumentsEvent.SelectionStarted -> state.copy(selecting = true)
     DocumentsEvent.AllSelected -> state.copy(selection = if (state.allSelected) emptySet() else state.visibleIds)
     DocumentsEvent.SelectionCleared -> state.copy(selecting = false, selection = emptySet())
@@ -132,21 +132,21 @@ class DocumentsViewModel(
             DocumentsEvent.LayoutToggled -> settings.update { it.copy(gridLayout = current.grid) }
             DocumentsEvent.DeleteSelected -> onSelection { documents.delete(it) }
             is DocumentsEvent.MoveSelected -> onSelection { documents.moveToFolder(it, event.folderId) }
-            is DocumentsEvent.RenameDocument -> launch {
+            is DocumentsEvent.RenameDocument -> viewModelScope.launch {
                 documents.rename(event.id, event.title)
                 send(DocumentsEvent.SelectionCleared)
             }
-            is DocumentsEvent.TagDocument -> launch {
+            is DocumentsEvent.TagDocument -> viewModelScope.launch {
                 documents.setTags(event.id, event.tags)
                 send(DocumentsEvent.SelectionCleared)
             }
-            is DocumentsEvent.CreateFolder -> launch {
+            is DocumentsEvent.CreateFolder -> viewModelScope.launch {
                 val id = folders.create(event.name)
                 if (event.moveSelection) send(DocumentsEvent.MoveSelected(id))
             }
-            is DocumentsEvent.RenameFolder -> current.folderId?.let { launch { folders.rename(it, event.name) } }
+            is DocumentsEvent.RenameFolder -> current.folderId?.let { viewModelScope.launch { folders.rename(it, event.name) } }
             DocumentsEvent.DeleteFolder -> current.folderId?.let {
-                launch {
+                viewModelScope.launch {
                     folders.delete(it)
                     emit(DocumentsEffect.FolderGone)
                 }
@@ -158,28 +158,26 @@ class DocumentsViewModel(
 
     private fun onSelection(action: suspend (Set<String>) -> Unit) {
         val ids = current.selection
-        launch {
+        viewModelScope.launch {
             action(ids)
             send(DocumentsEvent.SelectionCleared)
         }
     }
 
     /** After a good import the progress stays until the pages cover this screen, which then ends it. */
-    private fun import(uris: List<String>) = launch {
+    private fun import(uris: List<String>) = launchOrTell("The images could not be stored. Check free storage and try again.") {
         var reviewing = false
         try {
-            val result = importImages(uris, folderId = current.folderId) { done, total -> send(DocumentsEvent.ImportAdvanced(ImportProgress(done, total))) }
-            if (result.failed > 0) emit(DocumentsEffect.Message(importFailure(result.failed, result.total)))
-            result.documentId?.let {
+            val result = importImages(uris, folderId = current.folderId) { send(DocumentsEvent.ImportAdvanced(it)) }
+            val documentId = result.documentId
+            if (documentId != null) {
                 reviewing = true
-                emit(DocumentsEffect.ReviewPages(it, result.pageIds))
+                emit(DocumentsEffect.ReviewPages(documentId, result.pageIds, result.failureMessage))
+            } else {
+                result.failureMessage?.let(::tell)
             }
         } finally {
             if (!reviewing) send(DocumentsEvent.ImportEnded)
         }
-    }
-
-    private fun launch(block: suspend () -> Unit) {
-        viewModelScope.launch { block() }
     }
 }

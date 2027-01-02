@@ -22,11 +22,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,15 +40,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.chayanforyou.scanner.core.ui.AcceptButton
+import io.github.chayanforyou.scanner.core.ui.AppTheme
+import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BackAction
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.PageChip
 import io.github.chayanforyou.scanner.core.ui.Palette
-import io.github.chayanforyou.scanner.core.ui.AppTheme
-import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolSheet
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.domain.model.A4_ASPECT
 import io.github.chayanforyou.scanner.domain.model.CollageLayout
 import io.github.chayanforyou.scanner.domain.model.PlacedImage
@@ -58,18 +58,11 @@ import io.github.chayanforyou.scanner.domain.model.PlacedImage
 @Composable
 fun CollageScreen(viewModel: CollageViewModel, onSaved: (documentId: String) -> Unit, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     var confirmingLeave by remember { mutableStateOf(false) }
     val leave = { confirmingLeave = true }
     BackAction(onBack = leave)
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is CollageEffect.Saved -> onSaved(effect.documentId)
-                is CollageEffect.Message -> snackbar.showSnackbar(effect.text)
-            }
-        }
-    }
+    OnEffects(viewModel) { onSaved(it.documentId) }
     AppTheme(dark = true) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column {

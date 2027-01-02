@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,15 +32,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.chayanforyou.scanner.core.ui.BackAction
-import io.github.chayanforyou.scanner.core.ui.DiscardScansDialog
-import io.github.chayanforyou.scanner.core.ui.ProgressOverlay
-import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
-import io.github.chayanforyou.scanner.core.ui.EmptyState
-import io.github.chayanforyou.scanner.core.ui.Palette
-import io.github.chayanforyou.scanner.core.ui.AppTheme
 import io.github.chayanforyou.scanner.core.ui.AppButton
+import io.github.chayanforyou.scanner.core.ui.AppTheme
+import io.github.chayanforyou.scanner.core.ui.BackAction
+import io.github.chayanforyou.scanner.core.ui.ConfirmDialog
+import io.github.chayanforyou.scanner.core.ui.DiscardScansDialog
+import io.github.chayanforyou.scanner.core.ui.EmptyState
+import io.github.chayanforyou.scanner.core.ui.OnEffects
+import io.github.chayanforyou.scanner.core.ui.Palette
+import io.github.chayanforyou.scanner.core.ui.ProgressOverlay
 import io.github.chayanforyou.scanner.core.ui.Space
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.core.ui.rememberUnavailableNotice
 import io.github.chayanforyou.scanner.domain.model.BorderHabit
 import io.github.chayanforyou.scanner.feature.crop.CropCanvas
@@ -64,7 +65,7 @@ fun CameraScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val returnsFiles = state.scanMode != ScanMode.Document
     val send = viewModel::send
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     val announceUnavailable = rememberUnavailableNotice(snackbar)
     val access = rememberCameraAccess()
     var camera by remember { mutableStateOf<PhotoCamera?>(null) }
@@ -80,22 +81,19 @@ fun CameraScreen(
     if (sheet == null) CaptureWindow()
     BackAction { if (menu != null) menu = null else if (state.retakenSide != null && !state.busy) send(CameraEvent.RetakeCancelled) else if (state.border != null && state.importing == null) viewModel.retake() else if (!state.busy) leave() }
     LaunchedEffect(Unit) { if (!access.granted) access.request() }
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is CameraEffect.TakePhoto -> launch {
-                    send(
-                        try {
-                            (currentCamera ?: throw PhotoException("No camera")).takePhoto(effect.targetPath)
-                            CameraEvent.PhotoTaken(effect.targetPath)
-                        } catch (_: PhotoException) {
-                            CameraEvent.PhotoFailed
-                        },
-                    )
-                }
-                is CameraEffect.ReviewPages -> onReviewPages(effect)
-                is CameraEffect.Message -> launch { snackbar.showSnackbar(effect.text) }
+    OnEffects(viewModel) { effect ->
+        when (effect) {
+            is CameraEffect.TakePhoto -> launch {
+                send(
+                    try {
+                        (currentCamera ?: throw PhotoException("No camera")).takePhoto(effect.targetPath)
+                        CameraEvent.PhotoTaken(effect.targetPath)
+                    } catch (_: PhotoException) {
+                        CameraEvent.PhotoFailed
+                    },
+                )
             }
+            is CameraEffect.ReviewPages -> onReviewPages(effect)
         }
     }
 

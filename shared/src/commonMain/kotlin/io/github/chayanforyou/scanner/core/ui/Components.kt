@@ -162,7 +162,7 @@ internal fun DrawScope.dashes(): PathEffect = PathEffect.dashPathEffect(floatArr
 fun ToolSheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer, topCorners())
             .navigationBarsPadding(),
         content = content,
     )
@@ -175,8 +175,8 @@ class SheetAction(val icon: ImageVector, val label: String, val onClick: () -> U
 @Composable
 fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismiss, containerColor = scheme.background, shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp), dragHandle = null) {
-    LimitTextScale {
+    ModalBottomSheet(onDismiss, containerColor = scheme.background, shape = topCorners(), dragHandle = null) {
+        LimitTextScale {
             Row(Modifier.fillMaxWidth().height(64.dp).padding(start = Space.l, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 IconButton(onDismiss) {
@@ -333,6 +333,23 @@ fun AppButton(
     }
 }
 
+/** The one action of a screen, across its bottom. */
+@Composable
+fun BottomButton(text: String, onClick: () -> Unit, enabled: Boolean = true, background: Color = MaterialTheme.colorScheme.surfaceContainer) {
+    Box(Modifier.background(background).navigationBarsPadding().padding(Space.l)) {
+        AppButton(text, onClick, Modifier.fillMaxWidth(), enabled = enabled, size = ButtonSize.Tall)
+    }
+}
+
+@Composable
+fun Hint(text: String, modifier: Modifier = Modifier, iconSize: Dp = 16.dp) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier, Arrangement.spacedBy(Space.xs), Alignment.CenterVertically) {
+        Icon(AppIcons.Info, null, Modifier.size(iconSize), tint = color)
+        Text(text, color = color, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 /** Fades the sides of a scrolling row where more of it is hidden. */
 fun Modifier.fadingSides(scroll: ScrollState, width: Dp = 24.dp): Modifier =
     graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
@@ -357,10 +374,17 @@ fun AcceptButton(description: String, onClick: () -> Unit, modifier: Modifier = 
 
 /** One of several choices. The row around it handles the touch. */
 @Composable
-fun AppRadio(on: Boolean) {
-    val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-    Box(Modifier.size(20.dp).border(2.dp, color, CircleShape), contentAlignment = Alignment.Center) {
-        if (on) Box(Modifier.size(11.dp).background(color, CircleShape))
+fun AppRadio(
+    on: Boolean,
+    modifier: Modifier = Modifier,
+    size: Dp = 20.dp,
+    ring: Dp = 2.dp,
+    dot: Dp = 11.dp,
+    color: Color = MaterialTheme.colorScheme.primary,
+) {
+    val ink = if (on) color else MaterialTheme.colorScheme.onSurface
+    Box(modifier.size(size).border(ring, ink, CircleShape), contentAlignment = Alignment.Center) {
+        if (on) Box(Modifier.size(dot).background(ink, CircleShape))
     }
 }
 
@@ -390,15 +414,6 @@ fun AppSwitch(on: Boolean) {
         val track = if (on) thumb.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
         Box(Modifier.fillMaxWidth().height(14.dp).background(track, CircleShape))
         Box(Modifier.offset(x = 14.dp * place).size(20.dp).shadow(1.dp, CircleShape).background(thumb, CircleShape))
-    }
-}
-
-/** Shows whether an option is the chosen one. The row around it handles the touch. */
-@Composable
-fun RadioMark(on: Boolean) {
-    val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-    Box(Modifier.size(16.dp).border(1.dp, color, CircleShape), contentAlignment = Alignment.Center) {
-        if (on) Box(Modifier.size(8.dp).background(color, CircleShape))
     }
 }
 
@@ -564,7 +579,7 @@ fun BusyCard(message: String) {
 @Composable
 fun DialogCard(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismiss) {
-    LimitTextScale {
+        LimitTextScale {
             Surface(Modifier.width(320.dp), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 20.dp)) {
                     Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)

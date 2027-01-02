@@ -71,11 +71,11 @@ import coil3.compose.AsyncImage
 import io.github.chayanforyou.scanner.core.common.count
 import io.github.chayanforyou.scanner.core.ui.AppIconButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
+import io.github.chayanforyou.scanner.core.ui.AppRadio
 import io.github.chayanforyou.scanner.core.ui.AppSwitch
 import io.github.chayanforyou.scanner.core.ui.FilterChoice
 import io.github.chayanforyou.scanner.core.ui.FilterIconTile
 import io.github.chayanforyou.scanner.core.ui.Palette
-import io.github.chayanforyou.scanner.core.ui.RadioMark
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolButton
 import io.github.chayanforyou.scanner.core.ui.photoSizeName
@@ -225,7 +225,7 @@ private fun PhotoSizeRow(size: PhotoSize, selected: Boolean, onClick: () -> Unit
     Column(Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)) {
         Row(Modifier.fillMaxWidth().padding(top = Space.l, bottom = Space.l - DividerDefaults.Thickness), verticalAlignment = Alignment.CenterVertically) {
             Text("${size.megapixelLabel} ($size)", Modifier.weight(1f), style = MaterialTheme.typography.photoSizeName)
-            RadioMark(selected)
+            AppRadio(selected, size = 16.dp, ring = 1.dp, dot = 8.dp)
         }
         HorizontalDivider(color = Palette.White.copy(alpha = 0.2f))
     }

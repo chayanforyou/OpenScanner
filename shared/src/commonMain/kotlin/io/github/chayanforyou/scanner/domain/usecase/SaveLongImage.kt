@@ -5,6 +5,7 @@ import io.github.chayanforyou.scanner.domain.model.ExportQuality
 import io.github.chayanforyou.scanner.domain.model.PageSize
 import io.github.chayanforyou.scanner.domain.repository.AppClock
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
+import io.github.chayanforyou.scanner.domain.repository.fileUri
 
 /** Stores the pages of a document, joined into one picture, as a new document. */
 class SaveLongImage(
@@ -18,6 +19,6 @@ class SaveLongImage(
     suspend operator fun invoke(documentId: String, title: String): String? {
         val picture = exportDocument(ExportRequest(documentId, ExportFormat.LongImage, PageSize.Auto, ExportQuality.High)).single()
         val folderId = documents.document(documentId)?.folderId
-        return importImages(listOf("file://${picture.path}"), folderId = folderId, content = PhotoContent.AsItIs, title = title).documentId
+        return importImages(listOf(fileUri(picture.path)), folderId = folderId, content = PhotoContent.AsItIs, title = title).documentId
     }
 }

@@ -2,8 +2,6 @@ package io.github.chayanforyou.scanner.feature.viewer
 
 import androidx.lifecycle.viewModelScope
 import io.github.chayanforyou.scanner.core.common.MviViewModel
-import io.github.chayanforyou.scanner.core.common.attempt
-import io.github.chayanforyou.scanner.core.common.importFailure
 import io.github.chayanforyou.scanner.core.common.moved
 import io.github.chayanforyou.scanner.domain.model.Document
 import io.github.chayanforyou.scanner.domain.model.Page
@@ -39,10 +37,7 @@ sealed interface ViewerEvent {
     data class Busy(val message: String?) : ViewerEvent
 }
 
-sealed interface ViewerEffect {
-    data object DocumentGone : ViewerEffect
-    data class Message(val text: String) : ViewerEffect
-}
+data object DocumentGone
 
 internal fun reduceViewer(state: ViewerState, event: ViewerEvent): ViewerState = when (event) {
     is ViewerEvent.DocumentLoaded -> state.copy(document = event.document, loaded = true)
@@ -70,42 +65,40 @@ class ViewerViewModel(
     private val documents: DocumentRepository,
     private val editPage: EditPage,
     private val pageImports: PageImports,
-) : MviViewModel<ViewerState, ViewerEvent, ViewerEffect>(ViewerState(), ::reduceViewer) {
+) : MviViewModel<ViewerState, ViewerEvent, DocumentGone>(ViewerState(), ::reduceViewer) {
     init {
         documents.observeDocument(documentId).onEach {
             send(ViewerEvent.DocumentLoaded(it))
-            if (it == null) emit(ViewerEffect.DocumentGone)
+            if (it == null) emit(DocumentGone)
         }.launchIn(viewModelScope)
         documents.observePages(documentId).onEach { send(ViewerEvent.PagesLoaded(it)) }.launchIn(viewModelScope)
         pageImports.observe(documentId).onEach { import ->
             send(ViewerEvent.ImportAdvanced(documents.pages(documentId), import?.waiting.orEmpty()))
             import?.failure?.let {
                 pageImports.forget(documentId)
-                emit(ViewerEffect.Message(importFailure(it.failed, it.total)))
+                it.failureMessage?.let(::tell)
             }
         }.launchIn(viewModelScope)
     }
 
     override fun handle(event: ViewerEvent) {
         when (event) {
-            is ViewerEvent.Rename -> launch { documents.rename(documentId, event.title) }
-            is ViewerEvent.TagsChanged -> launch { documents.setTags(documentId, event.tags) }
-            ViewerEvent.SavingPageFailed -> emit(ViewerEffect.Message("The page could not be saved there"))
-            ViewerEvent.DeleteDocument -> launch { documents.delete(setOf(documentId)) }
-            ViewerEvent.DragEnded -> launch { saveOrder(current.pages.map { it.id }) }
-            is ViewerEvent.RotatePage -> launch {
+            is ViewerEvent.Rename -> viewModelScope.launch { documents.rename(documentId, event.title) }
+            is ViewerEvent.TagsChanged -> viewModelScope.launch { documents.setTags(documentId, event.tags) }
+            ViewerEvent.SavingPageFailed -> tell("The page could not be saved there")
+            ViewerEvent.DeleteDocument -> viewModelScope.launch { documents.delete(setOf(documentId)) }
+            ViewerEvent.DragEnded -> viewModelScope.launch { saveOrder(current.pages.map { it.id }) }
+            is ViewerEvent.RotatePage -> launchOrTell("The page could not be turned") {
                 try {
-                    attempt({ editPage(event.pageId) { it.copy(quarterTurns = (it.quarterTurns + 1).mod(4)) } }) {
-                        emit(ViewerEffect.Message("The page could not be turned"))
-                    }
+                    editPage(event.pageId) { it.copy(quarterTurns = (it.quarterTurns + 1).mod(4)) }
                 } finally {
                     send(ViewerEvent.Busy(null))
                 }
             }
-            is ViewerEvent.TitlePage -> launch {
+            is ViewerEvent.TitlePage -> viewModelScope.launch {
                 documents.page(event.pageId)?.let { documents.updatePage(it.copy(title = event.title, note = event.note)) }
             }
-            is ViewerEvent.DeletePage -> launch {
+            is ViewerEvent.DeletePage -> viewModelScope.launch {
                 // An empty document has nothing to show or export, so the last page takes it along.
                 if (current.pages.size + current.waiting.size <= 1) documents.delete(setOf(documentId)) else documents.deletePage(event.pageId)
             }
@@ -118,9 +111,5 @@ class ViewerViewModel(
     private suspend fun saveOrder(orderedIds: List<String>) {
         // A page lifted and put back must not mark the document as changed.
         if (documents.pages(documentId).map { it.id } != orderedIds) documents.reorderPages(documentId, orderedIds)
-    }
-
-    private fun launch(block: suspend () -> Unit) {
-        viewModelScope.launch { block() }
     }
 }

@@ -5,7 +5,9 @@ import io.github.chayanforyou.scanner.domain.model.PageSize
 import kotlin.math.min
 import kotlin.math.roundToLong
 
-internal data class JpegInfo(val width: Int, val height: Int, val components: Int)
+internal data class JpegInfo(val width: Int, val height: Int, val components: Int) {
+    val aspectRatio: Float get() = width.toFloat() / height
+}
 
 /** Reads size and channel count from a JPEG's start-of-frame marker. */
 internal fun readJpegInfo(data: ByteArray): JpegInfo {

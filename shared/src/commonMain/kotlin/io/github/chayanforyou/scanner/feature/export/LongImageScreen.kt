@@ -15,9 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -29,23 +27,22 @@ import io.github.chayanforyou.scanner.core.ui.AppButton
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
 import io.github.chayanforyou.scanner.core.ui.ButtonSize
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.Space
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.domain.model.ExportFormat
 
 @Composable
 fun LongImageScreen(viewModel: ExportViewModel, onSaved: (documentId: String) -> Unit, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     val flow = remember(viewModel) { ShareFlow(viewModel) }
 
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is ExportEffect.Deliver -> flow.deliver(effect.files)
-                is ExportEffect.SavedAsNew -> onSaved(effect.documentId)
-                is ExportEffect.Message -> snackbar.showSnackbar(effect.text)
-            }
+    OnEffects(viewModel) { effect ->
+        when (effect) {
+            is ExportEffect.Deliver -> flow.deliver(effect.files)
+            is ExportEffect.SavedAsNew -> onSaved(effect.documentId)
         }
     }
 

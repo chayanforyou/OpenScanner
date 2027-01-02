@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -46,6 +47,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ComponentRegistry
 import io.github.chayanforyou.scanner.core.common.APP_NAME
+import io.github.chayanforyou.scanner.core.common.attempt
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -137,8 +139,7 @@ actual fun rememberFilePicker(onPicked: (List<String>) -> Unit): FilePicker {
     val appPicker = rememberLauncherForActivityResult(PickFromApp, ::report)
     val apps = remember(context) {
         val packages = context.packageManager
-        packages.queryIntentActivities(PickFromApp.request, 0)
-            .filter { it.activityInfo.exported && it.activityInfo.packageName != context.packageName }
+        context.otherAppsFor(PickFromApp.request, flags = 0)
             .distinctBy { it.activityInfo.packageName }
             .asReversed()
             .map { found ->
@@ -152,9 +153,14 @@ actual fun rememberFilePicker(onPicked: (List<String>) -> Unit): FilePicker {
     return FilePicker({ browser.launchIfPossible(arrayOf(PDF, "image/*")) }, apps)
 }
 
-private fun <T> ActivityResultLauncher<T>.launchIfPossible(input: T) {
+private fun Context.otherAppsFor(request: Intent, flags: Int): List<ResolveInfo> =
+    packageManager.queryIntentActivities(request, flags).filter { it.activityInfo.exported && it.activityInfo.packageName != packageName }
+
+private fun <T> ActivityResultLauncher<T>.launchIfPossible(input: T) = openIfPossible { launch(input) }
+
+private inline fun openIfPossible(open: () -> Unit) {
     try {
-        launch(input)
+        open()
     } catch (_: ActivityNotFoundException) {
         // The app was removed or disabled since the list was made.
     } catch (_: SecurityException) {
@@ -218,15 +224,14 @@ actual fun rememberShareTargets(mimeType: String, severalFiles: Boolean): List<S
     return produceState<List<ShareTarget>?>(null, context, mimeType, severalFiles) {
         value = withContext(Dispatchers.IO) {
             val packages = context.packageManager
-            packages.queryIntentActivities(sendIntent(mimeType, severalFiles), PackageManager.MATCH_DEFAULT_ONLY)
-                .filter { it.activityInfo.exported && it.activityInfo.packageName != context.packageName }
+            context.otherAppsFor(sendIntent(mimeType, severalFiles), PackageManager.MATCH_DEFAULT_ONLY)
                 .map { app ->
                     val activity = ComponentName(app.activityInfo.packageName, app.activityInfo.name)
                     ShareTarget(
                         app.loadLabel(packages).toString(), app.activityInfo.applicationInfo.loadLabel(packages).toString(), activity.packageName,
                         BitmapPainter(app.loadIcon(packages).toBitmap().asImageBitmap()),
                     ) { paths ->
-                        context.startActivity(context.sendFiles(paths, mimeType).setComponent(activity))
+                        openIfPossible { context.startActivity(context.sendFiles(paths, mimeType).setComponent(activity)) }
                     }
                 }
         }
@@ -256,7 +261,7 @@ actual fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<
         if (target == null) return callback(null)
         scope.launch {
             val saved = withContext(Dispatchers.IO) {
-                try {
+                attempt({
                     files.forEach { file ->
                         val uri = if (createChild == null) target else createChild(target, file)
                         val out = uri?.let { context.contentResolver.openOutputStream(it, "w") }
@@ -264,9 +269,7 @@ actual fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<
                         out.use { o -> file.inputStream().use { it.copyTo(o) } }
                     }
                     true
-                } catch (_: IOException) {
-                    false
-                } catch (_: SecurityException) {
+                }) {
                     false
                 }
             }
@@ -319,7 +322,7 @@ actual fun rememberGallerySaver(onResult: (saved: Boolean) -> Unit): (List<Pictu
 @RequiresApi(Build.VERSION_CODES.Q)
 private fun Context.addToGallery(pictures: List<Picture>): Boolean {
     val added = mutableListOf<Uri>()
-    return try {
+    return attempt({
         pictures.forEach { picture ->
             val entry = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, picture.fileName)
@@ -335,7 +338,7 @@ private fun Context.addToGallery(pictures: List<Picture>): Boolean {
         val finished = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
         added.forEach { contentResolver.update(it, finished, null, null) }
         true
-    } catch (_: IOException) {
+    }) {
         added.forEach { contentResolver.delete(it, null, null) }
         false
     }

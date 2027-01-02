@@ -21,10 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -39,11 +37,13 @@ import coil3.compose.AsyncImage
 import io.github.chayanforyou.scanner.core.ui.AppIconButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.PageNumber
 import io.github.chayanforyou.scanner.core.ui.Palette
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.ToolIcons
 import io.github.chayanforyou.scanner.core.ui.rememberFileDelivery
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.core.ui.sheetTitle
 import io.github.chayanforyou.scanner.domain.model.Destination
 import io.github.chayanforyou.scanner.domain.model.ExportFormat
@@ -54,17 +54,13 @@ import io.github.chayanforyou.scanner.domain.model.PageSize
 fun PdfShareScreen(viewModel: ExportViewModel, onPreferences: () -> Unit, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     val deliver = rememberFileDelivery(snackbar)
     val flow = remember(viewModel) { ShareFlow(viewModel) }
 
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is ExportEffect.Deliver -> if (effect.destination == Destination.Save) deliver(effect.files, Destination.Save) else flow.deliver(effect.files)
-                is ExportEffect.SavedAsNew -> Unit
-                is ExportEffect.Message -> snackbar.showSnackbar(effect.text)
-            }
+    OnEffects(viewModel) { effect ->
+        if (effect is ExportEffect.Deliver) {
+            if (effect.destination == Destination.Save) deliver(effect.files, Destination.Save) else flow.deliver(effect.files)
         }
     }
 

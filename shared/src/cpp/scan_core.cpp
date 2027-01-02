@@ -575,6 +575,7 @@ cv::Mat levels(const cv::Mat& src, int black, int white, double gamma) {
     return out;
 }
 
+// How a flattened page is finished. Levels are shares of the paper's brightness.
 struct Finish {
     double black, white;
     double ink;         // how much thin strokes are darkened, as a multiple of their contrast to the paper beside them
@@ -690,7 +691,6 @@ cv::Mat withoutColouredInk(const cv::Mat& flat) {
 // Side lengths alone make a page photographed at an angle up to a third too wide. The focal length is assumed
 // rather than solved for: a typical phone main camera sits near 0.75 x the long edge, and with that the ratio is
 // within 1% for most shots, while solving for it breaks down whenever the camera tilts around a single axis.
-// How a flattened page is finished. Levels are shares of the paper's brightness.
 double pageAspect(const Quad& px, cv::Size image) {
     const double w = std::max(dist(px[0], px[1]), dist(px[3], px[2]));
     const double h = std::max(dist(px[0], px[3]), dist(px[1], px[2]));

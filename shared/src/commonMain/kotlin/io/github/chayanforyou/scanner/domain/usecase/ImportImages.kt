@@ -1,5 +1,7 @@
 package io.github.chayanforyou.scanner.domain.usecase
 
+import io.github.chayanforyou.scanner.core.common.ImportProgress
+import io.github.chayanforyou.scanner.core.common.attempt
 import io.github.chayanforyou.scanner.domain.engine.ScanEngine
 import io.github.chayanforyou.scanner.domain.model.NormPoint
 import io.github.chayanforyou.scanner.domain.model.Page
@@ -9,6 +11,7 @@ import io.github.chayanforyou.scanner.domain.model.ScanFilter
 import io.github.chayanforyou.scanner.domain.pdf.readJpegInfo
 import io.github.chayanforyou.scanner.domain.repository.AppClock
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
+import io.github.chayanforyou.scanner.domain.repository.FILE_SCHEME
 import io.github.chayanforyou.scanner.domain.repository.IdGenerator
 import io.github.chayanforyou.scanner.domain.repository.ImageImporter
 import io.github.chayanforyou.scanner.domain.repository.ImageStore
@@ -16,6 +19,9 @@ import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
 import io.github.chayanforyou.scanner.domain.repository.SourcePage
 import kotlin.math.hypot
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 
 /** A page still to be imported. It keeps [id] once it is stored. */
 data class WaitingPage(val id: String, val source: String)
@@ -26,9 +32,14 @@ enum class PhotoContent { Page, OpenBook, AsItIs }
 /** What the user or the task already settled; the rest is found or comes from the settings. */
 data class PhotoCut(val quad: Quad? = null, val filter: ScanFilter? = null)
 
-private const val FILE_SCHEME = "file://"
-
-data class ImportResult(val documentId: String?, val pageIds: List<String>, val failed: Int, val total: Int)
+data class ImportResult(val documentId: String?, val pageIds: List<String>, val failed: Int, val total: Int) {
+    val failureMessage: String?
+        get() = when (failed) {
+            0 -> null
+            total -> if (total == 1) "That file could not be read" else "None of the pages could be read"
+            else -> "$failed of $total pages could not be read"
+        }
+}
 
 class ImportImages(
     private val documents: DocumentRepository,
@@ -50,21 +61,19 @@ class ImportImages(
         title: String? = null,
         asDrafts: Boolean = false,
         onWaiting: (List<WaitingPage>) -> Unit = {},
-        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
-    ): ImportResult {
+        onProgress: (ImportProgress) -> Unit = {},
+    ): ImportResult = withContext(Dispatchers.IO) {
         val workingCopies = sources.map { images.previewPath("import_${ids.newId()}.pdf") }
         try {
-            return importPages(sources.zip(workingCopies).flatMap { (source, copy) -> pagesOf(source, copy) }, intoDocument, folderId, content, cut, title, asDrafts, onWaiting, onProgress)
+            importPages(sources.zip(workingCopies).flatMap { (source, copy) -> pagesOf(source, copy) }, intoDocument, folderId, content, cut, title, asDrafts, onWaiting, onProgress)
         } finally {
             workingCopies.forEach(images::delete)
         }
     }
 
-    private suspend fun pagesOf(source: String, workingCopy: String): List<SourcePage> = try {
+    private suspend fun pagesOf(source: String, workingCopy: String): List<SourcePage> = attempt({
         importer.pagesOf(source, workingCopy)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
+    }) {
         listOf(SourcePage(source, isPhoto = true))  // Fails again below, where it is counted.
     }
 
@@ -77,7 +86,7 @@ class ImportImages(
         title: String?,
         asDrafts: Boolean,
         onWaiting: (List<WaitingPage>) -> Unit,
-        onProgress: (done: Int, total: Int) -> Unit,
+        onProgress: (ImportProgress) -> Unit,
     ): ImportResult {
         var documentId = intoDocument
         var failed = 0
@@ -108,7 +117,7 @@ class ImportImages(
                 images.delete(staged)
             }
             onWaiting(waiting.drop(index + 1))
-            onProgress(index + 1, sources.size)
+            onProgress(ImportProgress(index + 1, sources.size))
         }
         if (imported.isEmpty() && intoDocument == null) {
             documentId?.let { documents.delete(setOf(it)) }
@@ -121,7 +130,7 @@ class ImportImages(
         val prefs = settings.settings.value
         val quad = cut.quad ?: if (prefs.autoCrop) engine.detectPage(path).quad else Quad.Full
         val whole = PageEdits(quad = quad, filter = cut.filter ?: prefs.defaultFilter)
-        return if (content == PhotoContent.OpenBook) whole.bookPages(readJpegInfo(images.read(path)).run { width.toFloat() / height }) else listOf(whole)
+        return if (content == PhotoContent.OpenBook) whole.bookPages(readJpegInfo(images.read(path)).aspectRatio) else listOf(whole)
     }
 
     private suspend fun newPage(id: String, documentId: String, source: String, edits: PageEdits, asDraft: Boolean): Page {

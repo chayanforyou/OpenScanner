@@ -14,11 +14,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,14 +25,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.chayanforyou.scanner.core.common.count
 import io.github.chayanforyou.scanner.core.ui.AppButton
 import io.github.chayanforyou.scanner.core.ui.AppIcons
 import io.github.chayanforyou.scanner.core.ui.AppTopBar
 import io.github.chayanforyou.scanner.core.ui.BusyOverlay
+import io.github.chayanforyou.scanner.core.ui.OnEffects
 import io.github.chayanforyou.scanner.core.ui.PageSheet
 import io.github.chayanforyou.scanner.core.ui.SegmentedChoice
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.rememberFileDelivery
+import io.github.chayanforyou.scanner.core.ui.rememberMessages
 import io.github.chayanforyou.scanner.domain.model.Destination
 import io.github.chayanforyou.scanner.domain.model.ExportFormat
 import io.github.chayanforyou.scanner.domain.model.ExportQuality
@@ -46,18 +47,12 @@ import io.github.chayanforyou.scanner.domain.model.PageSize
 fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberMessages(viewModel)
     var sharing by remember { mutableStateOf(emptyList<ExportedFile>()) }
     val deliver = rememberFileDelivery(snackbar, onShare = { sharing = it })
 
-    LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
-            when (effect) {
-                is ExportEffect.Deliver -> deliver(effect.files, effect.destination)
-                is ExportEffect.SavedAsNew -> Unit
-                is ExportEffect.Message -> snackbar.showSnackbar(effect.text)
-            }
-        }
+    OnEffects(viewModel) { effect ->
+        if (effect is ExportEffect.Deliver) deliver(effect.files, effect.destination)
     }
 
     Scaffold(
@@ -86,7 +81,7 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit) {
                     Column {
                         Text(doc.title, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (doc.pageCount == 1) "1 page" else "${doc.pageCount} pages",
+                            count(doc.pageCount, "page"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
                         )
