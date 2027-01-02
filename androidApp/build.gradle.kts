@@ -31,8 +31,8 @@ android {
         applicationId = "io.github.chayanforyou.scanner"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // 1.2.3 becomes 10203: Android installs an update only when this number grows.
-        versionCode = appVersion.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
+        // Goes up by one with every release, like CURRENT_PROJECT_VERSION on iOS. F-Droid reads it from here.
+        versionCode = 5
         versionName = appVersion
 
         ndk {

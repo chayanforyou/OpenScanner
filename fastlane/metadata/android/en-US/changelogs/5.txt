@@ -1,0 +1,2 @@
+- Version numbers start again from a small count
+- Release builds can now be checked against the source code

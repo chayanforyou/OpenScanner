@@ -3,8 +3,8 @@ TEAM_ID=3V6Q2BY3N5
 PRODUCT_NAME=OpenScanner
 PRODUCT_BUNDLE_IDENTIFIER=io.github.chayanforyou.scanner
 
-CURRENT_PROJECT_VERSION=4
-MARKETING_VERSION=1.3.0
+CURRENT_PROJECT_VERSION=5
+MARKETING_VERSION=1.4.0
 
 // OpenCV, fetched by scripts/fetch-opencv-ios.sh as part of the Gradle build.
 FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]=$(inherited) "$(SRCROOT)/../third_party/opencv-ios/iphoneos"

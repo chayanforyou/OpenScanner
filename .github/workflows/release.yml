@@ -7,7 +7,7 @@ on:
         description: Version, for example 1.0.0
         required: true
       notes:
-        description: Release notes
+        description: Release notes, with \n for a new line
         required: false
 
 permissions:
@@ -126,4 +126,4 @@ jobs:
           NOTES: ${{ inputs.notes }}
         run: |
           gh release create "v$VERSION" "OpenScanner-$VERSION.apk" "OpenScanner-$VERSION.ipa" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes "$NOTES" --latest
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --notes "$(printf '%b' "$NOTES")" --latest
