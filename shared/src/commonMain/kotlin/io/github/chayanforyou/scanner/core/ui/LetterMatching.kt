@@ -32,7 +32,7 @@ private const val PAGE_MARGIN = 0.05f
 class MatchLetters(private val images: ImageStore, private val fonts: FontFamily.Resolver) {
     suspend operator fun invoke(pagePath: String, lines: List<TextLine>): List<PrintedLine> = withContext(Dispatchers.Default) {
         val page = images.read(pagePath).decodeToImageBitmap()
-        val texts = TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr)
+        val texts = pageTextMeasurer(fonts)
         val printed = lines.mapNotNull { page.printed(it, texts) }
         printed.paragraphs().flatMap { paragraph ->
             val style = paragraph.bestStyle()

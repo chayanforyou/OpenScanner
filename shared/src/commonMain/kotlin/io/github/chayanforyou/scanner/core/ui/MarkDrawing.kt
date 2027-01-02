@@ -24,8 +24,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import io.github.chayanforyou.scanner.domain.model.BrushMark
 import io.github.chayanforyou.scanner.domain.model.EraseMark
@@ -39,6 +41,7 @@ import io.github.chayanforyou.scanner.domain.model.RewordedMark
 import io.github.chayanforyou.scanner.domain.model.Signature
 import io.github.chayanforyou.scanner.domain.model.SignatureMark
 import io.github.chayanforyou.scanner.domain.model.TextMark
+import io.github.chayanforyou.scanner.engine.phoneLanguageTags
 import kotlin.math.roundToInt
 
 private const val MOSAIC_COLUMNS = 80
@@ -177,3 +180,7 @@ private fun smoothPath(points: List<MarkPoint>, unit: Float) = Path().apply {
     val last = points.last().at(unit)
     lineTo(last.x, last.y)
 }
+
+/** Measures in pixels of the page, away from any screen. */
+internal fun pageTextMeasurer(fonts: FontFamily.Resolver) =
+    TextMeasurer(fonts, LocaleList(phoneLanguageTags().joinToString(",")), Density(1f), LayoutDirection.Ltr)

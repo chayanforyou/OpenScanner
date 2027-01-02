@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,7 +42,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import io.github.chayanforyou.scanner.core.ui.AppButton
 import io.github.chayanforyou.scanner.core.ui.AppIconButton
@@ -181,7 +181,7 @@ internal fun SignatureSheet(
 /** The dimmed page stays in sight behind it; a touch there changes nothing, so typed text is not lost. */
 @Composable
 internal fun TextEntry(initial: String, hint: String, title: String?, onConfirm: (String) -> Unit, onCancel: () -> Unit, selectsAll: Boolean = true) {
-    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(if (selectsAll) 0 else initial.length, initial.length))) }
+    val field = rememberTextFieldState(initial, TextRange(if (selectsAll) 0 else initial.length, initial.length))
     val focus = remember { FocusRequester() }
     val scheme = MaterialTheme.colorScheme
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -194,15 +194,15 @@ internal fun TextEntry(initial: String, hint: String, title: String?, onConfirm:
             Column(Modifier.padding(Space.l), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.l)) {
                 if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
                 Box(Modifier.fillMaxWidth().height(64.dp).background(scheme.outlineVariant, MaterialTheme.shapes.small).padding(Space.s), contentAlignment = Alignment.CenterStart) {
-                    if (value.text.isEmpty()) Text(hint, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    if (field.text.isEmpty()) Text(hint, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     BasicTextField(
-                        value, { value = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                        field, Modifier.fillMaxWidth().focusRequester(focus),
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface), cursorBrush = SolidColor(scheme.primary),
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                     AppButton("Cancel", onCancel, Modifier.weight(1f), quiet = true, size = ButtonSize.Tall)
-                    AppButton("Confirm", { onConfirm(value.text.trim()) }, Modifier.weight(1f), enabled = value.text.isNotBlank(), size = ButtonSize.Tall)
+                    AppButton("Confirm", { onConfirm(field.text.trim().toString()) }, Modifier.weight(1f), enabled = field.text.isNotBlank(), size = ButtonSize.Tall)
                 }
             }
         }

@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,7 +33,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -161,6 +166,9 @@ private fun SearchField(query: String, focus: Boolean, onFocused: () -> Unit, on
     val scheme = MaterialTheme.colorScheme
     val textStyle = MaterialTheme.typography.bodySmall
     val requester = remember { FocusRequester() }
+    val field = rememberTextFieldState(query)
+    val changed by rememberUpdatedState(onChange)
+    LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { changed(it) } }
     LaunchedEffect(focus) {
         if (focus) {
             requester.requestFocus()
@@ -168,21 +176,21 @@ private fun SearchField(query: String, focus: Boolean, onFocused: () -> Unit, on
         }
     }
     BasicTextField(
-        value = query,
-        onValueChange = onChange,
-        singleLine = true,
+        field,
+        lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = textStyle.copy(color = scheme.onSurface),
         cursorBrush = SolidColor(scheme.primary),
         modifier = Modifier.width(185.dp).focusRequester(requester).semantics { contentDescription = "Search documents" },
-    ) { field ->
-        SearchBox(iconSize = 16.dp, color = scheme.surfaceContainer, Modifier.height(30.dp)) {
-            Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Text("Search", color = scheme.onSurfaceVariant, style = textStyle)
-                field()
+        decorator = { input ->
+            SearchBox(iconSize = 16.dp, color = scheme.surfaceContainer, Modifier.height(30.dp)) {
+                Box(Modifier.weight(1f)) {
+                    if (field.text.isEmpty()) Text("Search", color = scheme.onSurfaceVariant, style = textStyle)
+                    input()
+                }
+                if (field.text.isNotEmpty()) AppIconButton(AppIcons.Close, "Clear search", { field.clearText() }, Modifier.size(30.dp))
             }
-            if (query.isNotEmpty()) AppIconButton(AppIcons.Close, "Clear search", { onChange("") }, Modifier.size(30.dp))
-        }
-    }
+        },
+    )
 }
 
 private fun DocumentSort.label() = when (this) {

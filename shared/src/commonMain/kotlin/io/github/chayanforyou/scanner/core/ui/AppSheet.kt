@@ -20,14 +20,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -68,7 +71,7 @@ fun AppSheet(
     content: @Composable ColumnScope.(closeThen: (() -> Unit) -> Unit) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = opensFully)
+    val sheet = rememberBottomSheetState(SheetValue.Hidden, if (opensFully) setOf(SheetValue.Hidden, SheetValue.Expanded) else SheetValue.entries.toSet())
     val scope = rememberCoroutineScope()
     val maxHeight = with(LocalDensity.current) {
         val window = LocalWindowInfo.current.containerSize.height
@@ -170,5 +173,56 @@ private fun SheetGrid(actions: List<SheetAction>, enabled: Boolean, circleSize: 
             }
             repeat(TOOLS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
         }
+    }
+}
+
+@Composable
+fun ToolSheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer, topCorners())
+            .navigationBarsPadding(),
+        content = content,
+    )
+}
+
+class SheetAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
+
+/** A choice that comes up from the bottom of the screen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismiss, containerColor = scheme.background, shape = topCorners(), dragHandle = null) {
+        LimitTextScale {
+            Row(Modifier.fillMaxWidth().height(64.dp).padding(start = Space.l, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton(onDismiss) {
+                    Icon(AppIcons.Close, "Close", Modifier.size(24.dp).background(scheme.secondaryContainer, CircleShape).padding(5.dp))
+                }
+            }
+            HorizontalDivider(color = scheme.outlineVariant)
+            Column(Modifier.padding(Space.l).fillMaxWidth().background(scheme.surfaceContainer, MaterialTheme.shapes.large).padding(vertical = Space.xs)) {
+                actions.forEach { action ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) { onDismiss(); action.onClick() }.height(48.dp).padding(horizontal = Space.l),
+                        Arrangement.spacedBy(Space.l), Alignment.CenterVertically,
+                    ) {
+                        Icon(action.icon, null)
+                        Text(action.label, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SheetTitleBar(title: String, onDiscard: () -> Unit, onAccept: () -> Unit, acceptEnabled: Boolean) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Row(Modifier.fillMaxWidth().height(51.dp).padding(start = Space.xs, end = Space.xs, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        AppIconButton(AppIcons.Close, "Discard", onDiscard)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        AppIconButton(AppIcons.Check, "Accept", onAccept, enabled = acceptEnabled)
     }
 }

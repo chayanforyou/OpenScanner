@@ -6,12 +6,12 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import io.github.chayanforyou.scanner.core.ui.MakeMarkFills
 import io.github.chayanforyou.scanner.core.ui.drawMarks
+import io.github.chayanforyou.scanner.core.ui.pageTextMeasurer
 import io.github.chayanforyou.scanner.domain.engine.MarkPainter
 import io.github.chayanforyou.scanner.domain.model.Mark
 import io.github.chayanforyou.scanner.domain.repository.ImageStore
@@ -33,10 +33,9 @@ class ComposeMarkPainter(
         val target = ImageBitmap(page.width, page.height)
         val canvas = Canvas(target)
         canvas.drawImage(page, Offset.Zero, Paint())
-        val density = Density(1f)
-        val texts = TextMeasurer(fonts, density, LayoutDirection.Ltr)
+        val texts = pageTextMeasurer(fonts)
         val fills = makeFills(imagePath, marks)
-        CanvasDrawScope().draw(density, LayoutDirection.Ltr, canvas, Size(page.width.toFloat(), page.height.toFloat())) {
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(page.width.toFloat(), page.height.toFloat())) {
             drawMarks(marks, texts, fills)
         }
         images.write(imagePath, target.toJpeg(jpegQuality))
