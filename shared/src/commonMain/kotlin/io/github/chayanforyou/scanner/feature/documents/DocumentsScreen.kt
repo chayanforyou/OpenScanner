@@ -71,6 +71,7 @@ fun DocumentsScreen(
     onOpenCamera: (ScanMode) -> Unit,
     onImportImages: () -> Unit,
     onImportFiles: () -> Unit,
+    onImportSeparately: () -> Unit,
     onReviewPages: (documentId: String, pageIds: List<String>, notice: String?) -> Unit,
     onExportDocument: (String) -> Unit,
     onPdfTools: () -> Unit,
@@ -105,8 +106,8 @@ fun DocumentsScreen(
         if (state.selecting) send(DocumentsEvent.SelectionToggled(doc.id)) else onOpenDocument(doc.id)
     }
     val isMain = onBack == null
-    val tools = remember(onOpenCamera, onImportImages, onImportFiles) {
-        ToolCatalog(onOpenCamera, onImportImages, onImportFiles, onPdfTools, onPdfTool, { sheet = Sheet.NewFolder }, { tab = MainTab.Tools })
+    val tools = remember(onOpenCamera, onImportImages, onImportFiles, onImportSeparately) {
+        ToolCatalog(onOpenCamera, onImportImages, onImportFiles, onImportSeparately, onPdfTools, onPdfTool, { sheet = Sheet.NewFolder }, { tab = MainTab.Tools })
     }
 
     BackAction(enabled = state.selecting) { send(DocumentsEvent.SelectionCleared) }

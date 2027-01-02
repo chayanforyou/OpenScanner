@@ -66,9 +66,15 @@ class PageImportsTest {
 
     @Test
     fun everyPdfBecomesItsOwnDocument() = test {
-        assertEquals(OpenedImport(documentId = null, asGrid = false), imports.start(listOf("b.pdf", "a.pdf", ".pdf"), folderId = "f"))
+        assertEquals(OpenedImport(documentId = null, asGrid = false), imports.start(listOf("b.pdf", "a.pdf", ".pdf"), folderId = "f", separately = true))
         awaitDocuments("b" to 2, "a" to 2, "New" to 2)
         assertEquals(setOf<String?>("f"), documents.all.value.map { it.folderId }.toSet())
+    }
+
+    @Test
+    fun severalPdfsShareOneDocument() = test {
+        assertEquals(OpenedImport("doc0", asGrid = true), imports.start(listOf("a.pdf", "b.pdf"), folderId = null))
+        awaitDocuments("New" to 4)
     }
 
     @Test
@@ -91,34 +97,34 @@ class PageImportsTest {
 
     @Test
     fun imagesAmongPdfsShareOneDocument() = test {
-        imports.start(listOf("a.pdf", "1.jpg", "b.pdf", "2.jpg", "3.jpg"), folderId = null)
+        imports.start(listOf("a.pdf", "1.jpg", "b.pdf", "2.jpg", "3.jpg"), folderId = null, separately = true)
         awaitDocuments("a" to 2, "New" to 3, "b" to 2)
     }
 
     @Test
     fun brokenFileIsToldAndLeavesNothingBehind() = test {
-        imports.start(listOf("a.pdf", "broken.pdf", "b.pdf"), folderId = null)
+        imports.start(listOf("a.pdf", "broken.pdf", "b.pdf"), folderId = null, separately = true)
         assertEquals("1 of 3 files could not be read", imports.messages.first())
         awaitDocuments("a" to 2, "b" to 2)
     }
 
     @Test
     fun brokenImageAmongPdfsIsTold() = test {
-        imports.start(listOf("a.pdf", "1.jpg", "broken.jpg"), folderId = null)
+        imports.start(listOf("a.pdf", "1.jpg", "broken.jpg"), folderId = null, separately = true)
         assertEquals("1 of 3 files could not be read", imports.messages.first())
         awaitDocuments("a" to 2, "New" to 1)
     }
 
     @Test
     fun onlyBrokenFilesMakeNoDocument() = test {
-        imports.start(listOf("broken.pdf", "broken.pdf"), folderId = null)
+        imports.start(listOf("broken.pdf", "broken.pdf"), folderId = null, separately = true)
         assertEquals("None of the files could be read", imports.messages.first())
         awaitDocuments()
     }
 
     @Test
     fun deletingOneDocumentStopsOnlyItsOwnImport() = test {
-        imports.start(listOf("slow.pdf", "a.pdf", "broken.pdf"), folderId = null)
+        imports.start(listOf("slow.pdf", "a.pdf", "broken.pdf"), folderId = null, separately = true)
         awaitDocuments("slow" to 0)
         documents.delete(setOf("doc0"))
         assertEquals("1 of 3 files could not be read", imports.messages.first())

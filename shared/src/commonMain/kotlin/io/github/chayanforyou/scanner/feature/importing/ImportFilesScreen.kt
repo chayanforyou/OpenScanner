@@ -34,18 +34,18 @@ import io.github.chayanforyou.scanner.core.ui.rememberFilePicker
 import io.github.chayanforyou.scanner.core.ui.sourceName
 
 @Composable
-fun ImportFilesScreen(onPicked: (List<String>) -> Unit, onOpenPhotos: () -> Unit, onBack: () -> Unit) {
+fun ImportFilesScreen(separately: Boolean, onPicked: (List<String>) -> Unit, onOpenPhotos: () -> Unit, onBack: () -> Unit) {
     val picker = rememberFilePicker(onPicked)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column {
-            AppTopBar("Import Files", onBack, backIcon = AppIcons.BoldBack, titleOffset = DpOffset((-4).dp, 1.dp), titleStyle = MaterialTheme.typography.importTitle)
+            AppTopBar(if (separately) "Import Separately" else "Import Files", onBack, backIcon = AppIcons.BoldBack, titleOffset = DpOffset((-4).dp, 1.dp), titleStyle = MaterialTheme.typography.importTitle)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                 Text(
-                    "Supports PDF and image files", Modifier.padding(start = 22.dp, top = 11.dp, bottom = 17.3.dp),
+                    if (separately) "Each PDF becomes a document of its own" else "Supports PDF and image files", Modifier.padding(start = 22.dp, top = 11.dp, bottom = 17.3.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                 )
                 SourceRow(rememberVectorPainter(ToolIcons.FileManager), "File manager", picker.browse)
-                SourceRow(rememberVectorPainter(ToolIcons.PhotoLibrary), "Images", onOpenPhotos)
+                if (!separately) SourceRow(rememberVectorPainter(ToolIcons.PhotoLibrary), "Images", onOpenPhotos)
                 picker.apps.forEach { SourceRow(it.icon, it.name, it.open) }
             }
         }

@@ -64,6 +64,10 @@ object ToolIcons {
         folder()
         fill(REPLY_ARROW, Palette.White)
     }
+    val ImportSeparately by icon {
+        folder()
+        fill("M6 9.3h3.6l1.6 1.6v6.1H6zM12.9 9.3h3.6l1.6 1.6v6.1h-5.2z", Palette.White)
+    }
     val CreateFolder by icon {
         folder()
         line("M12 9.2v8M8 13.2h8", Palette.White, 2f, StrokeCap.Butt)

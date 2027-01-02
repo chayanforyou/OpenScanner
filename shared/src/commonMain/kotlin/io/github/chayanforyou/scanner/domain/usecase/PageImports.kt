@@ -26,12 +26,12 @@ data class PageImport(val job: Job, val waiting: List<WaitingPage>, val failure:
 /** Without a [documentId] the files become several documents, which show up one after the other. */
 data class OpenedImport(val documentId: String?, val asGrid: Boolean)
 
-/** [pdfTitle] is null for images. */
+/** [pdfTitle] is null unless this is a single PDF. */
 private class NewDocument(val sources: List<String>, val pdfTitle: String?)
 
 /**
- * Imports several images or a PDF into a new document that can be opened, and left, while they are still coming in.
- * Each of several PDFs gets a document of its own. Images picked together share one.
+ * Imports files into a new document that can be opened, and left, while they are still coming in.
+ * Separately, each PDF gets a document of its own, and the images share one.
  */
 class PageImports(
     private val documents: DocumentRepository,
@@ -52,8 +52,8 @@ class PageImports(
     fun forget(documentId: String) = imports.update { it - documentId }
 
     /** Returns null for a single photo, which is reviewed before it becomes a document. */
-    suspend fun start(sources: List<String>, folderId: String?): OpenedImport? {
-        val files = split(sources)
+    suspend fun start(sources: List<String>, folderId: String?, separately: Boolean = false): OpenedImport? {
+        val files = if (separately || sources.size == 1) split(sources) else listOf(NewDocument(sources, pdfTitle = null))
         val only = files.singleOrNull()
         if (only == null) {
             scope.launch { importEach(files, folderId) }
