@@ -45,13 +45,15 @@ class ExportDocument(
 
         when (request.format) {
             ExportFormat.Pdf -> {
-                val writer = PdfWriter(document.title)
-                pages.forEachIndexed { i, page ->
-                    writer.addJpegPage(sized(page, request.quality), request.pageSize)
-                    onProgress(i + 1)
-                }
                 val path = images.exportPath("$name.pdf")
-                images.write(path, writer.finish())
+                images.writeInParts(path) { write ->
+                    val writer = PdfWriter(document.title, write)
+                    pages.forEachIndexed { i, page ->
+                        writer.addJpegPage(sized(page, request.quality), request.pageSize)
+                        onProgress(i + 1)
+                    }
+                    writer.finish()
+                }
                 listOf(ExportedFile(path, "application/pdf", images.size(path)))
             }
 

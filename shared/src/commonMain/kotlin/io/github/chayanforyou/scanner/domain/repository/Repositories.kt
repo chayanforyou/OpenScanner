@@ -68,6 +68,10 @@ interface ImageStore {
     fun exportPath(fileName: String): String
     fun read(path: String): ByteArray
     fun write(path: String, bytes: ByteArray)
+
+    /** For files too large to be put together in memory. */
+    suspend fun writeInParts(path: String, writeAll: suspend (write: (ByteArray) -> Unit) -> Unit)
+
     fun size(path: String): Long
     fun delete(path: String)
     fun clearPreviews()

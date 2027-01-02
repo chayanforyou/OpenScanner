@@ -141,7 +141,6 @@ internal fun reduceEnhance(state: EnhanceState, event: EnhanceEvent): EnhanceSta
 class EnhanceViewModel(
     private val documentId: String,
     pageIds: List<String>,
-    notice: String?,
     private val documents: DocumentRepository,
     private val renderPreview: RenderPreview,
     private val editPage: EditPage,
@@ -159,7 +158,6 @@ class EnhanceViewModel(
     private var pageToShow: String? = null
 
     init {
-        notice?.let(::tell)
         documents.observeDocument(documentId).filterNotNull()
             .onEach { send(EnhanceEvent.DocumentLoaded(it.title, it.pageCount)) }
             .launchIn(viewModelScope)

@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ComponentRegistry
 import io.github.chayanforyou.scanner.data.PhotoFetcher
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSBundle
 import platform.Foundation.NSFileManager
@@ -179,6 +180,8 @@ actual fun rememberShareTargets(mimeType: String, severalFiles: Boolean): List<S
 @Composable
 actual fun rememberTextSharer(): (text: String) -> Unit = remember { { text -> share(listOf(text)) } }
 
+private const val NO_ARROW: ULong = 0u
+
 @OptIn(ExperimentalForeignApi::class)
 private fun share(items: List<*>) {
     val host = topController()
@@ -186,7 +189,8 @@ private fun share(items: List<*>) {
     // iPad shows the sheet as a popover and crashes without an anchor.
     host?.view?.let { view ->
         sheet.popoverPresentationController?.sourceView = view
-        sheet.popoverPresentationController?.sourceRect = CGRectMake(0.0, 0.0, 1.0, 1.0)
+        sheet.popoverPresentationController?.sourceRect = view.bounds.useContents { CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0) }
+        sheet.popoverPresentationController?.permittedArrowDirections = NO_ARROW
     }
     host?.presentViewController(sheet, animated = true, completion = null)
 }

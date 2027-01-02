@@ -31,12 +31,11 @@ internal fun readJpegInfo(data: ByteArray): JpegInfo {
 
 /**
  * Minimal PDF 1.4 writer: one JPEG per page, embedded as-is.
- * No bitmap is decoded, so memory stays close to the size of the finished file.
+ * Everything goes to [write] at once and no bitmap is decoded, so memory stays close to the size of one page.
  */
-class PdfWriter(private val title: String) {
-    private val chunks = mutableListOf<ByteArray>()
-    private var length = 0
-    private val offsets = mutableMapOf<Int, Int>()
+class PdfWriter(private val title: String, private val write: (ByteArray) -> Unit) {
+    private var length = 0L
+    private val offsets = mutableMapOf<Int, Long>()
     private val pageIds = mutableListOf<Int>()
     private var nextId = FIRST_FREE_ID
 
@@ -86,7 +85,7 @@ class PdfWriter(private val title: String) {
         )
     }
 
-    fun finish(): ByteArray {
+    fun finish() {
         check(pageIds.isNotEmpty()) { "A PDF needs at least one page" }
         obj(CATALOG_ID, "<< /Type /Catalog /Pages $PAGES_ID 0 R >>")
         obj(PAGES_ID, "<< /Type /Pages /Count ${pageIds.size} /Kids [${pageIds.joinToString(" ") { "$it 0 R" }}] >>")
@@ -95,11 +94,6 @@ class PdfWriter(private val title: String) {
         text("xref\n0 $nextId\n0000000000 65535 f \n")
         for (id in 1 until nextId) text("${offsets.getValue(id).toString().padStart(10, '0')} 00000 n \n")
         text("trailer\n<< /Size $nextId /Root $CATALOG_ID 0 R /Info $INFO_ID 0 R >>\nstartxref\n$xref\n%%EOF\n")
-
-        val out = ByteArray(length)
-        var at = 0
-        for (c in chunks) { c.copyInto(out, at); at += c.size }
-        return out
     }
 
     private fun obj(id: Int, body: String) {
@@ -117,7 +111,7 @@ class PdfWriter(private val title: String) {
     private fun text(s: String) = raw(s.encodeToByteArray())
 
     private fun raw(b: ByteArray) {
-        chunks += b
+        write(b)
         length += b.size
     }
 

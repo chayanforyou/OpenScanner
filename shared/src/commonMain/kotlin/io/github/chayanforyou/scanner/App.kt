@@ -35,6 +35,7 @@ import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import io.github.chayanforyou.scanner.core.common.attempt
 import io.github.chayanforyou.scanner.core.ui.AppTheme
+import io.github.chayanforyou.scanner.core.ui.LocalMessagesForNextScreen
 import io.github.chayanforyou.scanner.core.ui.addPhotoLibrary
 import io.github.chayanforyou.scanner.core.ui.enumArgument
 import io.github.chayanforyou.scanner.domain.model.ExportFormat
@@ -123,8 +124,6 @@ private data class EnhanceRoute(
     val scanMode: ScanMode = ScanMode.Document,
     val folderId: String? = null,
     val addsToDocument: Boolean = false,
-    /** What the user has to know about the import, once. */
-    val notice: String? = null,
 ) {
     /** What the pages are reviewed for. */
     val mode: ScanMode get() = scanMode.takeIf { it.checksBorders } ?: ScanMode.Document
@@ -216,6 +215,7 @@ private inline fun <reified Current : Any> NavController.replace(route: Any) = n
 @Composable
 private fun MainScreens() {
     val nav = rememberNavController()
+    val messagesForNextScreen = LocalMessagesForNextScreen.current
 
     // A second tap during a transition would otherwise navigate twice, or pop one screen too many.
     fun NavBackStackEntry.once(action: () -> Unit) {
@@ -284,7 +284,10 @@ private fun MainScreens() {
             onOpenCamera = { entry.open(CameraRoute(folderId = folderId, mode = it)) },
             onImportImages = { entry.importImages() },
             onImportFiles = { entry.importFiles() },
-            onReviewPages = { documentId, pageIds, notice -> nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true, notice = notice)) },
+            onReviewPages = { documentId, pageIds, notice ->
+                nav.navigate(EnhanceRoute(documentId, pageIds, afterImport = true))
+                notice?.let(messagesForNextScreen::trySend)
+            },
             onExportDocument = entry::share,
             onPdfTools = { entry.open(PdfToolsRoute) },
             onPdfTool = { entry.open(PickDocumentRoute(it)) },
@@ -323,7 +326,7 @@ private fun MainScreens() {
                         addsWatermark -> markup(MarkupTool.Watermark)
                         mode == ScanMode.Erase -> markup(MarkupTool.Erase)
                         mode == ScanMode.IdCards -> null
-                        else -> EnhanceRoute(documentId, pageIds, afterImport = true, fromCamera = true, mode, route.folderId, addsToDocument = route.intoDocument != null, notice)
+                        else -> EnhanceRoute(documentId, pageIds, afterImport = true, fromCamera = true, mode, route.folderId, addsToDocument = route.intoDocument != null)
                     }
                     when {
                         route.returnsPages -> returnPages(pageIds)
@@ -333,6 +336,7 @@ private fun MainScreens() {
                             showDocument(documentId)
                         }
                     }
+                    notice?.let(messagesForNextScreen::trySend)
                 },
                 onBack = { back(entry) },
             )
@@ -357,7 +361,7 @@ private fun MainScreens() {
         }
         composable<EnhanceRoute>(enumArguments) { entry ->
             val route = entry.toRoute<EnhanceRoute>()
-            val viewModel = koinViewModel<EnhanceViewModel> { parametersOf(route.documentId, route.pageIds, route.notice) }
+            val viewModel = koinViewModel<EnhanceViewModel> { parametersOf(route.documentId, route.pageIds) }
             val newPages by entry.savedStateHandle.getStateFlow(NEW_PAGES, emptyList<String>()).collectAsStateWithLifecycle()
             LaunchedEffect(newPages) { viewModel.includePages(newPages) }
             entry.OnFilesPicked { viewModel.send(EnhanceEvent.ImagesPicked(it)) }

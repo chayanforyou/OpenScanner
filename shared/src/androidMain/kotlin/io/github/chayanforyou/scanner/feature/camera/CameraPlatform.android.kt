@@ -7,9 +7,9 @@ import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.media.MediaActionSound
 import android.view.Surface
+import androidx.annotation.OptIn
 import androidx.camera.camera2.Camera2Config
-import androidx.camera.camera2.interop.Camera2CameraInfo
-import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.camera2.interop.cameraCharacteristics
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
@@ -152,9 +152,8 @@ private fun CameraController.usePhotoSize(size: PhotoSize?) {
         .setResolutionStrategy(ResolutionStrategy(FRAME_SIZE, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
 }
 
-@OptIn(ExperimentalCamera2Interop::class)
 private fun CameraInfo.photoSizes(): List<PhotoSize> =
-    Camera2CameraInfo.from(this).getCameraCharacteristic(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+    cameraCharacteristics[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]
         ?.getOutputSizes(ImageFormat.JPEG).orEmpty().map { PhotoSize(it.width, it.height) }.usable()
 
 private fun ImageProxy.toFrame(quarterTurns: Int): CameraFrame {

@@ -36,6 +36,9 @@ class FileImageStore(
         fs.write(path.toPath()) { write(bytes) }
     }
 
+    override suspend fun writeInParts(path: String, writeAll: suspend (write: (ByteArray) -> Unit) -> Unit) =
+        fs.write(path.toPath()) { writeAll { write(it) } }
+
     override fun size(path: String): Long = fs.metadataOrNull(path.toPath())?.size ?: -1
 
     override fun delete(path: String) = fs.delete(path.toPath(), mustExist = false)

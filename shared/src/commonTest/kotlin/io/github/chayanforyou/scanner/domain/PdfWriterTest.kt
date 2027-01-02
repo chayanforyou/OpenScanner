@@ -33,10 +33,12 @@ class PdfWriterTest {
 
     @Test
     fun crossReferenceTablePointsAtEveryObject() {
-        val pdf = PdfWriter("Tést").apply {
+        val parts = mutableListOf<Byte>()
+        PdfWriter("Tést") { parts += it.asList() }.apply {
             addJpegPage(jpeg(1200, 1700, 3), PageSize.A4)
             addJpegPage(jpeg(1700, 1200, 1), PageSize.Letter)
-        }.finish().latin1()
+        }.finish()
+        val pdf = parts.toByteArray().latin1()
         val xref = pdf.substringAfterLast("startxref\n").substringBefore("\n").toInt()
         assertTrue(pdf.startsWith("xref\n0 10\n", xref))
         val entries = pdf.substring(xref).lines().drop(3).takeWhile { it.endsWith("n ") }

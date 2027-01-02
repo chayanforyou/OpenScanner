@@ -17,8 +17,20 @@ import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.resources.Res
 
 private enum class LibraryLicense(val libraries: String, val file: String) {
-    Apache("OpenCV, Tesseract, Kotlin, Compose, AndroidX, Koin, Coil and Okio", "apache-2.0.txt"),
+    Apache("OpenCV, Tesseract, Kotlin, Compose, AndroidX, Koin, Coil, Okio, oneTBB, ADE, FlatBuffers, KleidiCV and cpufeatures", "apache-2.0.txt"),
     Leptonica("Leptonica", "leptonica.txt"),
+    LibJpegTurbo("libjpeg-turbo", "libjpeg-turbo.txt"),
+    LibPng("libpng", "libpng.txt"),
+    LibTiff("LibTIFF", "libtiff.txt"),
+    LibWebP("libwebp", "libwebp.txt"),
+    OpenJpeg("OpenJPEG", "openjpeg.txt"),
+    OpenExr("OpenEXR", "openexr.txt"),
+    Zlib("zlib", "zlib.txt"),
+    Protobuf("Protocol Buffers", "protobuf.txt"),
+    Carotene("Carotene", "carotene.txt"),
+    Kaze("KAZE and AKAZE", "kaze.txt"),
+    SoftFloat("SoftFloat and FDLIBM", "softfloat.txt"),
+    IttNotify("Intel ITT", "ittnotify.txt"),
 }
 
 @Composable
