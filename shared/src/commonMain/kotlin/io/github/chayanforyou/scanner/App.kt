@@ -83,6 +83,7 @@ import org.koin.core.parameter.parametersOf
 
 private const val NEW_PAGES = "newPages"
 private const val PICKED_FILES = "pickedFiles"
+private const val SHOWS_FILES = "showsFiles"
 
 private val enumArguments = mapOf(enumArgument<ScanMode>(), enumArgument<MarkupTool>(), enumArgument<ExportFormat>(), enumArgument<PdfTool>())
 
@@ -235,6 +236,7 @@ private fun MainScreens() {
     }
 
     val pageImports = koinInject<PageImports>()
+    LaunchedEffect(pageImports) { pageImports.messages.collect(messagesForNextScreen::send) }
     val scope = rememberCoroutineScope()
     var opening by remember { mutableStateOf(false) }
     var sharedDocument by rememberSaveable { mutableStateOf<String?>(null) }
@@ -249,14 +251,17 @@ private fun MainScreens() {
                 val import = attempt({ pageImports.start(files, folderId) }) { null } ?: return@launch otherwise()
                 back(entry)
                 if (closesCamera) nav.popBackStack<CameraRoute>(inclusive = true)
-                nav.navigate(DocumentRoute(import.documentId, import.asGrid))
+                if (import.documentId != null) nav.navigate(DocumentRoute(import.documentId, import.asGrid)) else {
+                    nav.currentBackStackEntry?.savedStateHandle?.set(SHOWS_FILES, true)
+                    messagesForNextScreen.trySend("Importing ${files.size} files")
+                }
             } finally {
                 opening = false
             }
         }
     }
 
-    /** Several files or a PDF for a new document open as its pages at once; the screen below handles all else. */
+    /** Several images or a PDF open as the pages of a new document at once, several PDFs lead to the list; the screen below handles all else. */
     fun returnFiles(entry: NavBackStackEntry, files: List<String>, returnsFiles: Boolean) {
         val below = nav.previousBackStackEntry ?: return
         val folder = if (below.destination.hasRoute<FolderRoute>()) below.toRoute<FolderRoute>() else null
@@ -276,9 +281,12 @@ private fun MainScreens() {
     @Composable
     fun Documents(entry: NavBackStackEntry, folderId: String?) {
         val viewModel = koinViewModel<DocumentsViewModel> { parametersOf(folderId) }
+        val showsFiles by entry.savedStateHandle.getStateFlow(SHOWS_FILES, false).collectAsStateWithLifecycle()
         entry.OnFilesPicked { viewModel.send(DocumentsEvent.ImagesPicked(it)) }
         DocumentsScreen(
             viewModel,
+            showsFiles,
+            onFilesShown = { entry.savedStateHandle[SHOWS_FILES] = false },
             onOpenDocument = { entry.open(DocumentRoute(it)) },
             onOpenFolder = { entry.open(FolderRoute(it)) },
             onOpenCamera = { entry.open(CameraRoute(folderId = folderId, mode = it)) },

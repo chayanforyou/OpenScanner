@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,8 @@ private enum class Sheet { NewFolder, NewFolderForSelection, RenameFolder, Delet
 @Composable
 fun DocumentsScreen(
     viewModel: DocumentsViewModel,
+    showsFiles: Boolean,
+    onFilesShown: () -> Unit,
     onOpenDocument: (String) -> Unit,
     onOpenFolder: (String) -> Unit,
     onOpenCamera: (ScanMode) -> Unit,
@@ -85,6 +88,12 @@ fun DocumentsScreen(
     var importFilesTile by remember { mutableStateOf<Rect?>(null) }
     var scanButtonPlace by remember { mutableStateOf<Rect?>(null) }
 
+    LaunchedEffect(showsFiles) {
+        if (showsFiles) {
+            tab = MainTab.Files
+            onFilesShown()
+        }
+    }
     OnEffects(viewModel) { effect ->
         when (effect) {
             is DocumentsEffect.ReviewPages -> onReviewPages(effect.documentId, effect.pageIds, effect.notice)
