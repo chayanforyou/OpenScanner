@@ -52,6 +52,10 @@ class Picture(val path: String, val fileName: String)
 @Composable
 expect fun rememberGallerySaver(onResult: (saved: Boolean) -> Unit): (List<Picture>) -> Unit
 
+/** Puts copies in a folder of the app among the downloads, or where the user chooses on systems that have no such place. Nothing is reported when cancelled. */
+@Composable
+expect fun rememberDownloadSaver(onResult: (saved: Boolean) -> Unit): (paths: List<String>, mimeType: String) -> Unit
+
 /** Lets the user choose where to keep copies. [onResult] gets null when cancelled. */
 @Composable
 expect fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<String>, mimeType: String) -> Unit

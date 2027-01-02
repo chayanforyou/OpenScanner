@@ -319,23 +319,45 @@ actual fun rememberGallerySaver(onResult: (saved: Boolean) -> Unit): (List<Pictu
     }
 }
 
+@Composable
+actual fun rememberDownloadSaver(onResult: (saved: Boolean) -> Unit): (paths: List<String>, mimeType: String) -> Unit {
+    val callback by rememberUpdatedState(onResult)
+    // As for the gallery: before Android 10 the user picks the place instead.
+    val saveElsewhere = rememberFileSaver { saved -> if (saved != null) callback(saved) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return { paths, mimeType ->
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) saveElsewhere(paths, mimeType)
+        else scope.launch { callback(withContext(Dispatchers.IO) { context.addToDownloads(paths, mimeType) }) }
+    }
+}
+
 @RequiresApi(Build.VERSION_CODES.Q)
-private fun Context.addToGallery(pictures: List<Picture>): Boolean {
+private fun Context.addToGallery(pictures: List<Picture>): Boolean =
+    addToMedia(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, Environment.DIRECTORY_PICTURES, "image/jpeg", pictures.map { File(it.path) to it.fileName })
+
+@RequiresApi(Build.VERSION_CODES.Q)
+private fun Context.addToDownloads(paths: List<String>, mimeType: String): Boolean =
+    addToMedia(MediaStore.Downloads.EXTERNAL_CONTENT_URI, Environment.DIRECTORY_DOWNLOADS, mimeType, paths.map { path -> File(path).let { it to it.name } })
+
+/** Needs no permission. Keeps all of [files], each with the name to give it, or none. A name that is taken gets a number. */
+@RequiresApi(Build.VERSION_CODES.Q)
+private fun Context.addToMedia(collection: Uri, directory: String, mimeType: String, files: List<Pair<File, String>>): Boolean {
     val added = mutableListOf<Uri>()
     return attempt({
-        pictures.forEach { picture ->
+        files.forEach { (file, name) ->
             val entry = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, picture.fileName)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/$APP_NAME")
-                put(MediaStore.Images.Media.IS_PENDING, 1)
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "$directory/$APP_NAME")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, entry) ?: throw IOException("No place for ${picture.fileName}")
+            val uri = contentResolver.insert(collection, entry) ?: throw IOException("No place for $name")
             added += uri
-            val out = contentResolver.openOutputStream(uri, "w") ?: throw IOException("No output for ${picture.fileName}")
-            out.use { File(picture.path).inputStream().use { file -> file.copyTo(it) } }
+            val out = contentResolver.openOutputStream(uri, "w") ?: throw IOException("No output for $name")
+            out.use { file.inputStream().use { input -> input.copyTo(it) } }
         }
-        val finished = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+        val finished = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
         added.forEach { contentResolver.update(it, finished, null, null) }
         true
     }) {

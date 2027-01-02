@@ -209,6 +209,11 @@ actual fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<
     }
 }
 
+/** iOS has no shared folder for downloads. */
+@Composable
+actual fun rememberDownloadSaver(onResult: (saved: Boolean) -> Unit): (paths: List<String>, mimeType: String) -> Unit =
+    rememberFileSaver { saved -> if (saved != null) onResult(saved) }
+
 private class SaveDelegate(private val onResult: (Boolean?) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
     override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) = onResult(true)
 

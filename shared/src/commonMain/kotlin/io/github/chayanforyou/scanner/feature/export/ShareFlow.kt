@@ -41,12 +41,12 @@ internal class ShareFlow(private val viewModel: ExportViewModel) {
     /** Waiting for an app to be chosen. */
     var files by mutableStateOf(emptyList<ExportedFile>())
 
-    fun start(format: ExportFormat, app: ShareTarget? = null) {
+    fun start(format: ExportFormat, app: ShareTarget? = null, destination: Destination = Destination.Share) {
         val state = viewModel.state.value
         if (state.working || state.pages.isEmpty()) return
         receiver = app
         viewModel.send(ExportEvent.FormatChosen(format))
-        viewModel.send(ExportEvent.Export(Destination.Share))
+        viewModel.send(ExportEvent.Export(destination))
     }
 
     /** Returns false when an app still has to be chosen. */
