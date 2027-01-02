@@ -68,6 +68,7 @@ import io.github.chayanforyou.scanner.feature.pdftools.ExtractScreen
 import io.github.chayanforyou.scanner.feature.pdftools.PdfTool
 import io.github.chayanforyou.scanner.feature.pdftools.PdfToolsScreen
 import io.github.chayanforyou.scanner.feature.pdftools.PickDocumentScreen
+import io.github.chayanforyou.scanner.feature.settings.LicensesScreen
 import io.github.chayanforyou.scanner.feature.settings.SettingsScreen
 import io.github.chayanforyou.scanner.feature.text.TextScreen
 import io.github.chayanforyou.scanner.feature.viewer.DocumentScreen
@@ -166,6 +167,9 @@ private data class PdfShareRoute(val documentId: String)
 
 @Serializable
 private data object PdfSettingsRoute
+
+@Serializable
+private data object LicensesRoute
 
 @Serializable
 private data class LongImageRoute(val documentId: String)
@@ -286,7 +290,7 @@ private fun MainScreens() {
             onPdfTool = { entry.open(PickDocumentRoute(it)) },
             onMergeDocuments = { entry.open(MergeRoute(it, folderId)) },
             onBack = if (folderId == null) null else ({ back(entry) }),
-            settings = { SettingsScreen(koinViewModel(), Modifier.padding(bottom = it.calculateBottomPadding())) },
+            settings = { SettingsScreen(koinViewModel(), onLicenses = { entry.open(LicensesRoute) }, Modifier.padding(bottom = it.calculateBottomPadding())) },
         )
     }
 
@@ -485,6 +489,7 @@ private fun MainScreens() {
             )
         }
         composable<PdfSettingsRoute> { entry -> PdfSettingsScreen(koinViewModel(), onBack = { back(entry) }) }
+        composable<LicensesRoute> { entry -> LicensesScreen(onBack = { back(entry) }) }
         composable<LongImageRoute> { entry ->
             LongImageScreen(
                 koinViewModel { parametersOf(entry.toRoute<LongImageRoute>().documentId, ExportFormat.LongImage, null) },

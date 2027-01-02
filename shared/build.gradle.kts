@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -30,7 +31,12 @@ val buildTesseractIos = tasks.register<Exec>("buildTesseractIos") {
 
 val fetchTextData = tasks.register<Exec>("fetchTextData") {
     commandLine(rootProject.file("scripts/fetch-text-data.sh").path)
-    outputs.dir(textData)
+    outputs.dir(textData.dir("files/tessdata"))
+}
+
+val packLicenses = tasks.register<Copy>("packLicenses") {
+    from(thirdParty.dir("licenses"))
+    into(textData.dir("files/licenses"))
 }
 
 kotlin {
@@ -47,6 +53,7 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         androidResources.enable = true
+        withHostTest {}
         compilerOptions {
             jvmTarget = JvmTarget.JVM_11
         }
@@ -74,6 +81,12 @@ kotlin {
             extraOpts("-libraryPath", coreDir.get().asFile.path, "-libraryPath", tesseract.dir("$sdkName/lib").asFile.path)
         }
         tasks.named(interop.interopProcessingTaskName) { inputs.files(buildCore) }
+
+        // Only for the tests. The app links these through iosApp/Configuration/Config.xcconfig.
+        iosTarget.binaries.withType<TestExecutable>().configureEach {
+            linkerOpts("-F${openCvIos.dir(sdkName).asFile.path}", "-framework", "opencv2", "-lc++")
+            listOf("Accelerate", "AVFoundation", "CoreImage", "CoreMedia", "CoreVideo").forEach { linkerOpts("-framework", it) }
+        }
     }
 
     sourceSets {
@@ -113,6 +126,9 @@ kotlin {
             implementation(libs.androidx.exifinterface)
             implementation(libs.koin.android)
         }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
     }
 }
 
@@ -124,7 +140,7 @@ dependencies {
 
 compose.resources {
     packageOfResClass = "io.github.chayanforyou.scanner.resources"
-    customDirectory("commonMain", fetchTextData.map { textData })
+    customDirectory("commonMain", fetchTextData.zip(packLicenses) { _, _ -> textData })
 }
 
 // Commit these: they are what a later version writes its migration against.

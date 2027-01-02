@@ -80,7 +80,7 @@ class SettingsViewModel(private val repository: SettingsRepository) :
 }
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
+fun SettingsScreen(viewModel: SettingsViewModel, onLicenses: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val send = viewModel::send
     Scaffold(modifier) { padding ->
@@ -108,6 +108,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
             SettingsCard("About") {
                 SettingRow(AppIcons.Info, "Version", Modifier) { Value(rememberAppVersion()) }
                 LinkRow(AppIcons.Shield, "License", "GPL-3.0", "https://github.com/chayanforyou/OpenScanner/blob/main/LICENSE")
+                NavigationRow(AppIcons.Code, "Open source licenses", "", onLicenses)
                 Text(
                     "Scans never leave this device: $APP_NAME has no account, no ads and no internet access.",
                     Modifier.padding(horizontal = Space.l, vertical = Space.s),
@@ -144,11 +145,15 @@ private fun SettingRow(icon: ImageVector, title: String, modifier: Modifier, tra
 @Composable
 private fun LinkRow(icon: ImageVector, title: String, place: String, address: String) {
     val browser = LocalUriHandler.current
-    SettingRow(icon, title, Modifier.clickable(role = Role.Button) { browser.openUri(address) }) {
-        Value(place)
+    NavigationRow(icon, title, place) { browser.openUri(address) }
+}
+
+@Composable
+private fun NavigationRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) =
+    SettingRow(icon, title, Modifier.clickable(role = Role.Button, onClick = onClick)) {
+        Value(value)
         Icon(AppIcons.ChevronRight, null, Modifier.padding(start = Space.xs).size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-}
 
 @Composable
 private fun Value(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
