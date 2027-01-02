@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ComponentRegistry
@@ -279,10 +280,7 @@ actual fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<
 
     val single = rememberLauncherForActivityResult(CreateFile) { copy(it, null) }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
-        copy(tree) { root, file ->
-            val parent = DocumentsContract.buildDocumentUriUsingTree(root, DocumentsContract.getTreeDocumentId(root))
-            DocumentsContract.createDocument(context.contentResolver, parent, "image/jpeg", file.name)
-        }
+        copy(tree) { root, file -> context.createIn(root, file.name, "image/jpeg") }
     }
     return { paths, mimeType ->
         pending = paths
@@ -293,6 +291,11 @@ actual fun rememberFileSaver(onResult: (saved: Boolean?) -> Unit): (paths: List<
         }
     }
 }
+
+private fun folderOf(tree: Uri): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+
+private fun Context.createIn(tree: Uri, name: String, mimeType: String): Uri? =
+    DocumentsContract.createDocument(contentResolver, folderOf(tree), mimeType, name)
 
 /** Like CreateDocument, but the MIME type can differ per launch. */
 private object CreateFile : ActivityResultContract<Pair<String, String>, Uri?>() {
@@ -319,23 +322,103 @@ actual fun rememberGallerySaver(onResult: (saved: Boolean) -> Unit): (List<Pictu
     }
 }
 
-@RequiresApi(Build.VERSION_CODES.Q)
-private fun Context.addToGallery(pictures: List<Picture>): Boolean {
+@Composable
+actual fun rememberSaveFolder(folder: String?, onChosen: (folder: String) -> Unit): SaveFolder? {
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) {
+            context.keepAccessTo(tree)
+            onChosen(tree.toString())
+        }
+    }
+    val name by produceState<String?>(null, context, folder) { value = folder?.let { withContext(Dispatchers.IO) { context.folderName(it.toUri()) } } }
+    val usual = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) "Ask every time" else "${Environment.DIRECTORY_DOWNLOADS}/$APP_NAME"
+    return SaveFolder(usual, if (folder == null) null else name ?: "Chosen folder") { openIfPossible { picker.launch(folder?.toUri()) } }
+}
+
+private const val FOLDER_ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
+/** Otherwise the access ends with the process. Gives up the folder chosen before. */
+private fun Context.keepAccessTo(tree: Uri) {
+    contentResolver.takePersistableUriPermission(tree, FOLDER_ACCESS)
+    contentResolver.persistedUriPermissions.filter { it.uri != tree }.forEach { contentResolver.releasePersistableUriPermission(it.uri, FOLDER_ACCESS) }
+}
+
+/** Null when the folder is gone. */
+private fun Context.folderName(tree: Uri): String? = attempt({
+    contentResolver.query(folderOf(tree), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+}) { null }
+
+@Composable
+actual fun rememberLocalSaver(folder: String?, onResult: (saved: Boolean) -> Unit): (paths: List<String>, mimeType: String) -> Unit {
+    val callback by rememberUpdatedState(onResult)
+    // As for the gallery: before Android 10 the user picks the place instead.
+    val saveElsewhere = rememberFileSaver { saved -> if (saved != null) callback(saved) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+
+    fun save(write: () -> Boolean) {
+        if (saving) return  // A second tap would leave a second copy.
+        saving = true
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { write() }
+            saving = false
+            callback(saved)
+        }
+    }
+
+    return { paths, mimeType ->
+        if (folder != null) save { context.addToFolder(folder.toUri(), paths, mimeType) }
+        else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) saveElsewhere(paths, mimeType)
+        else save { context.addToDownloads(paths, mimeType) }
+    }
+}
+
+/** Keeps all files or none. A name that is taken gets a number. */
+private fun Context.addToFolder(tree: Uri, paths: List<String>, mimeType: String): Boolean {
     val added = mutableListOf<Uri>()
     return attempt({
-        pictures.forEach { picture ->
-            val entry = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, picture.fileName)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/$APP_NAME")
-                put(MediaStore.Images.Media.IS_PENDING, 1)
-            }
-            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, entry) ?: throw IOException("No place for ${picture.fileName}")
+        paths.map(::File).forEach { file ->
+            val uri = createIn(tree, file.name, mimeType) ?: throw IOException("No place for ${file.name}")
             added += uri
-            val out = contentResolver.openOutputStream(uri, "w") ?: throw IOException("No output for ${picture.fileName}")
-            out.use { File(picture.path).inputStream().use { file -> file.copyTo(it) } }
+            val out = contentResolver.openOutputStream(uri, "w") ?: throw IOException("No output for ${file.name}")
+            out.use { file.inputStream().use { input -> input.copyTo(it) } }
         }
-        val finished = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+        true
+    }) {
+        added.forEach { attempt<Unit>({ DocumentsContract.deleteDocument(contentResolver, it) }) {} }
+        false
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.Q)
+private fun Context.addToGallery(pictures: List<Picture>): Boolean =
+    addToMedia(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, Environment.DIRECTORY_PICTURES, "image/jpeg", pictures.map { File(it.path) to it.fileName })
+
+@RequiresApi(Build.VERSION_CODES.Q)
+private fun Context.addToDownloads(paths: List<String>, mimeType: String): Boolean =
+    addToMedia(MediaStore.Downloads.EXTERNAL_CONTENT_URI, Environment.DIRECTORY_DOWNLOADS, mimeType, paths.map { path -> File(path).let { it to it.name } })
+
+/** Needs no permission. Keeps all of [files], each with the name to give it, or none. A name that is taken gets a number. */
+@RequiresApi(Build.VERSION_CODES.Q)
+private fun Context.addToMedia(collection: Uri, directory: String, mimeType: String, files: List<Pair<File, String>>): Boolean {
+    val added = mutableListOf<Uri>()
+    return attempt({
+        files.forEach { (file, name) ->
+            val entry = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "$directory/$APP_NAME")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(collection, entry) ?: throw IOException("No place for $name")
+            added += uri
+            val out = contentResolver.openOutputStream(uri, "w") ?: throw IOException("No output for $name")
+            out.use { file.inputStream().use { input -> input.copyTo(it) } }
+        }
+        val finished = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
         added.forEach { contentResolver.update(it, finished, null, null) }
         true
     }) {

@@ -27,7 +27,7 @@ class DataStoreSettingsRepositoryTest {
             autoCapture = true, cameraGrid = true, cameraSound = false, photoSize = PhotoSize(3264, 2448),
             flash = FlashMode.Auto, captureMode = CaptureMode.Batch, bookSpread = BookSpread.Single,
             pageGrid = true, collageLayout = CollageLayout.Six, brush = Ink(-16711936, 0.5f, 0.3f), signaturePen = Ink(-16777216, 1f, 0.12f),
-            smartEraseSize = 0.9f, eraserSize = 0.1f,
+            smartEraseSize = 0.9f, eraserSize = 0.1f, saveFolder = "content://documents/tree/primary%3AScans",
         )
         DataStoreSettingsRepository(store).update { chosen }
         assertEquals(chosen, DataStoreSettingsRepository(store).settings.value)

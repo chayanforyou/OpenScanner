@@ -67,5 +67,5 @@ fun LongImageScreen(viewModel: ExportViewModel, onSaved: (documentId: String) ->
         }
     }
     if (state.working) BusyOverlay("Joining the pages…")
-    if (flow.files.isNotEmpty()) ShareViaSheet(flow.files, state.recentApps, flow::rememberSharedTo) { flow.files = emptyList() }
+    if (flow.files.isNotEmpty()) ShareViaSheet(flow.files, state.recentApps, state.saveFolder, flow::rememberSharedTo) { flow.files = emptyList() }
 }

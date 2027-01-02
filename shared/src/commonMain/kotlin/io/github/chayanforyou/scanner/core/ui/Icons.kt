@@ -18,6 +18,7 @@ object AppIcons {
     val Plus by icon("M12 5v14M5 12h14")
     val Folder by icon("M3.5 18.5v-13h6l2 2.5h9v10.5z")
     val FolderPlus by icon("M3.5 18.5v-13h6l2 2.5h9v10.5zM12 10.8v5M9.5 13.3h5")
+    val FolderSave by icon("M3.5 18.5v-13h6l2 2.5h9v10.5zM12 10.5v5.2M9.6 13.4l2.4 2.4 2.4-2.4")
     val Grid by icon("M5.3 5.3h5.2v5.2H5.3zM13.5 5.3h5.2v5.2h-5.2zM5.3 13.5h5.2v5.2H5.3zM13.5 13.5h5.2v5.2h-5.2z")
     val List by icon("M4 6.5h16M4 12h16M4 17.5h16")
     val Sort by icon("M4 5.5h16M4 12h5.5M4 18h5.5M14.8 18.3v-8.3l-2.5 3M17.3 10v8.3l2.5-3")

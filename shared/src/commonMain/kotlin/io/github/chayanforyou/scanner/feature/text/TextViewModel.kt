@@ -11,6 +11,7 @@ import io.github.chayanforyou.scanner.domain.model.PageText
 import io.github.chayanforyou.scanner.domain.model.TextLanguage
 import io.github.chayanforyou.scanner.domain.repository.DocumentRepository
 import io.github.chayanforyou.scanner.domain.repository.SettingsRepository
+import io.github.chayanforyou.scanner.domain.repository.rememberSharedTo
 import io.github.chayanforyou.scanner.domain.usecase.ExportText
 import io.github.chayanforyou.scanner.domain.usecase.FinishDrafts
 import io.github.chayanforyou.scanner.domain.usecase.ReadPageText
@@ -32,6 +33,8 @@ data class TextState(
     val edited: Boolean = false,
     /** What Word lays the text out on. */
     val paper: PageSize = PageSize.A4,
+    val saveFolder: String? = null,
+    val recentApps: List<String> = emptyList(),
 ) {
     val page: Page? get() = pages.getOrNull(index)
     val text: PageText? get() = page?.let { texts[it.id] }
@@ -49,6 +52,7 @@ sealed interface TextEvent {
     data class TextChanged(val pageId: String, val text: String) : TextEvent
     /** A Word file holds all pages, a text file the one that is shown. */
     data class Export(val format: TextFormat, val destination: Destination) : TextEvent
+    data class SharedTo(val app: String) : TextEvent
     data object Save : TextEvent
     data object Saved : TextEvent
 }
@@ -77,7 +81,7 @@ internal fun reduceText(state: TextState, event: TextEvent): TextState = when (e
         else state.copy(texts = state.texts + (event.pageId to (text ?: PageText("")).edited(event.text)), edited = true)
     }
     TextEvent.Saved -> state.copy(edited = false)
-    is TextEvent.Export, TextEvent.Save -> state
+    is TextEvent.Export, is TextEvent.SharedTo, TextEvent.Save -> state
 }
 
 class TextViewModel(
@@ -89,7 +93,7 @@ class TextViewModel(
     private val settings: SettingsRepository,
     private val exportText: ExportText,
     private val finishDrafts: FinishDrafts,
-) : MviViewModel<TextState, TextEvent, TextEffect>(TextState(), ::reduceText) {
+) : MviViewModel<TextState, TextEvent, TextEffect>(settings.settings.value.let { TextState(saveFolder = it.saveFolder, recentApps = it.recentShareApps) }, ::reduceText) {
     private var reading: Job? = null
 
     init {
@@ -115,6 +119,7 @@ class TextViewModel(
                 if (current.texts.isEmpty()) emit(TextEffect.Closed)
             }
             is TextEvent.Export -> export(event.format, event.destination)
+            is TextEvent.SharedTo -> settings.rememberSharedTo(event.app)
             TextEvent.Save -> save()
             else -> Unit
         }

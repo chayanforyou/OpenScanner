@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -40,6 +42,7 @@ import io.github.chayanforyou.scanner.core.ui.AppSwitch
 import io.github.chayanforyou.scanner.core.ui.Space
 import io.github.chayanforyou.scanner.core.ui.choice
 import io.github.chayanforyou.scanner.core.ui.rememberAppVersion
+import io.github.chayanforyou.scanner.core.ui.rememberSaveFolder
 import io.github.chayanforyou.scanner.domain.model.AppSettings
 import io.github.chayanforyou.scanner.domain.model.BorderHabit
 import io.github.chayanforyou.scanner.domain.model.ExportQuality
@@ -57,6 +60,7 @@ sealed interface SettingsEvent {
     data class FilterChosen(val filter: ScanFilter) : SettingsEvent
     data class PageSizeChosen(val size: PageSize) : SettingsEvent
     data class QualityChosen(val quality: ExportQuality) : SettingsEvent
+    data class SaveFolderChosen(val folder: String?) : SettingsEvent
 }
 
 internal fun reduceSettings(state: AppSettings, event: SettingsEvent): AppSettings = when (event) {
@@ -66,6 +70,7 @@ internal fun reduceSettings(state: AppSettings, event: SettingsEvent): AppSettin
     is SettingsEvent.FilterChosen -> state.copy(defaultFilter = event.filter)
     is SettingsEvent.PageSizeChosen -> state.copy(pageSize = event.size)
     is SettingsEvent.QualityChosen -> state.copy(quality = event.quality)
+    is SettingsEvent.SaveFolderChosen -> state.copy(saveFolder = event.folder)
 }
 
 class SettingsViewModel(private val repository: SettingsRepository) :
@@ -99,6 +104,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onLicenses: () -> Unit, modifie
             SettingsCard("Export") {
                 Picker(AppIcons.Page, "Page size", PageSize.entries, state.pageSize, { it.name }) { send(SettingsEvent.PageSizeChosen(it)) }
                 Picker(AppIcons.Images, "Quality", ExportQuality.entries, state.quality, { it.name }) { send(SettingsEvent.QualityChosen(it)) }
+                rememberSaveFolder(state.saveFolder) { send(SettingsEvent.SaveFolderChosen(it)) }?.let { folder ->
+                    Picker(
+                        AppIcons.Folder, "Save folder", SavePlace.entries, if (state.saveFolder == null) SavePlace.Usual else SavePlace.Chosen,
+                        { if (it == SavePlace.Usual) folder.usual else folder.chosen ?: "Choose folder…" },
+                    ) { if (it == SavePlace.Usual) send(SettingsEvent.SaveFolderChosen(null)) else folder.choose() }
+                }
             }
             SettingsCard("Developer") {
                 LinkRow(AppIcons.Person, "Chayan Mistry", "GitHub", "https://github.com/chayanforyou")
@@ -119,6 +130,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onLicenses: () -> Unit, modifie
         }
     }
 }
+
+private enum class SavePlace { Usual, Chosen }
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
@@ -156,7 +169,10 @@ private fun NavigationRow(icon: ImageVector, title: String, value: String, onCli
     }
 
 @Composable
-private fun Value(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+private fun Value(text: String) = Text(
+    text, Modifier.widthIn(max = 200.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+)
 
 @Composable
 private fun <T> Picker(icon: ImageVector, title: String, options: List<T>, selected: T, name: (T) -> String, onSelect: (T) -> Unit) {
