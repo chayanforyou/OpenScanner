@@ -141,6 +141,7 @@ data class AppSettings(
     val sort: DocumentSort = DocumentSort.UpdatedNewest,
     val autoCapture: Boolean = false,
     val cameraGrid: Boolean = false,
+    val cameraSound: Boolean = true,
     /** Null for the largest the camera has. */
     val photoSize: PhotoSize? = null,
     val flash: FlashMode = FlashMode.Off,

@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.media.MediaActionSound
+import android.os.Build
 import android.view.Surface
 import androidx.annotation.OptIn
 import androidx.camera.camera2.Camera2Config
@@ -164,6 +165,8 @@ private fun ImageProxy.toFrame(quarterTurns: Int): CameraFrame {
     return CameraFrame(bytes, width, height, plane.rowStride, quarterTurns, blueFirst = false)
 }
 
+private fun soundIsRequired() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && MediaActionSound.mustPlayShutterSound()
+
 private class ControllerCamera(
     private val controller: CameraController,
     private val context: Context,
@@ -171,9 +174,12 @@ private class ControllerCamera(
 ) : PhotoCamera {
     private val sound = MediaActionSound()
 
-    override suspend fun takePhoto(targetPath: String) = suspendCancellableCoroutine { result ->
+    override suspend fun takePhoto(targetPath: String, withSound: Boolean) = suspendCancellableCoroutine { result ->
         val callback = object : ImageCapture.OnImageSavedCallback {
-            override fun onCaptureStarted() = sound.play(MediaActionSound.SHUTTER_CLICK)
+            override fun onCaptureStarted() {
+                if (withSound || soundIsRequired()) sound.play(MediaActionSound.SHUTTER_CLICK)
+            }
+
             override fun onImageSaved(output: ImageCapture.OutputFileResults) = result.resume(Unit)
             override fun onError(exception: ImageCaptureException) =
                 result.resumeWithException(PhotoException(exception.message ?: "Capture failed"))

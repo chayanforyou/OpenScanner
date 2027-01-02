@@ -124,7 +124,7 @@ internal class IosCamera private constructor(
         dispatch_async(sessionQueue) { session.stopRunning() }
     }
 
-    override suspend fun takePhoto(targetPath: String) = suspendCancellableCoroutine { result ->
+    override suspend fun takePhoto(targetPath: String, withSound: Boolean) = suspendCancellableCoroutine { result ->
         val connection = photoOutput.connectionWithMediaType(AVMediaTypeVideo)
         if (connection == null || !session.running) {
             result.resumeWithException(PhotoException("Camera is not ready"))
@@ -141,6 +141,7 @@ internal class IosCamera private constructor(
         // Asking for a mode the device lacks raises an exception.
         if (photoOutput.supportedFlashModes.any { (it as? Number)?.toLong() == wanted }) settings.flashMode = wanted
         settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions
+        if (photoOutput.shutterSoundSuppressionSupported) settings.shutterSoundSuppressionEnabled = !withSound
         val receiver = PhotoReceiver(targetPath) { error ->
             dispatch_async(dispatch_get_main_queue()) {
                 photoReceiver = null

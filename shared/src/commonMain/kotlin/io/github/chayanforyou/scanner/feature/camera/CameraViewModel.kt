@@ -152,7 +152,7 @@ sealed interface CameraEvent {
 }
 
 sealed interface CameraEffect {
-    data class TakePhoto(val targetPath: String) : CameraEffect
+    data class TakePhoto(val targetPath: String, val withSound: Boolean) : CameraEffect
     data class ReviewPages(val documentId: String, val pageIds: List<String>, val mode: ScanMode, val addsWatermark: Boolean = false, val notice: String? = null) : CameraEffect
 }
 
@@ -248,7 +248,7 @@ class CameraViewModel(
         when (event) {
             is CameraEvent.SettingsChanged -> settings.update { event.settings }
             is CameraEvent.ModeSelected -> if (target.fixedCaptureMode == null) settings.update { it.copy(captureMode = event.mode) }
-            CameraEvent.ShutterPressed -> emit(CameraEffect.TakePhoto(images.previewPath("photo_${ids.newId()}.jpg")))
+            CameraEvent.ShutterPressed -> emit(CameraEffect.TakePhoto(images.previewPath("photo_${ids.newId()}.jpg"), current.settings.cameraSound))
             is CameraEvent.PhotoTaken -> if (current.importing != null) importPhotos() else if (current.checksBorder) findBorder(event.path)
             CameraEvent.BorderAccepted -> importPhotos()
             is CameraEvent.SheetArranged, is CameraEvent.SidesChanged, is CameraEvent.SheetFilterChosen -> drawSheet()

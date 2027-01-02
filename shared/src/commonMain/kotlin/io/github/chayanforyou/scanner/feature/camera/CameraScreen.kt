@@ -89,7 +89,7 @@ fun CameraScreen(
             is CameraEffect.TakePhoto -> launch {
                 send(
                     try {
-                        (currentCamera ?: throw PhotoException("No camera")).takePhoto(effect.targetPath)
+                        (currentCamera ?: throw PhotoException("No camera")).takePhoto(effect.targetPath, effect.withSound)
                         CameraEvent.PhotoTaken(effect.targetPath)
                     } catch (_: PhotoException) {
                         CameraEvent.PhotoFailed

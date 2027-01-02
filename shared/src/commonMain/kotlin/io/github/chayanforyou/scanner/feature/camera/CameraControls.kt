@@ -252,6 +252,7 @@ private fun SettingsPanel(settings: AppSettings, onChange: (AppSettings) -> Unit
         }
         SettingToggle("Auto Capture", settings.autoCapture) { onChange(settings.copy(autoCapture = it)) }
         SettingToggle("Grid", settings.cameraGrid) { onChange(settings.copy(cameraGrid = it)) }
+        SettingToggle("Camera Sound", settings.cameraSound) { onChange(settings.copy(cameraSound = it)) }
         SettingToggle("Auto Crop", settings.autoCrop) { onChange(settings.copy(autoCrop = it)) }
     }
 }

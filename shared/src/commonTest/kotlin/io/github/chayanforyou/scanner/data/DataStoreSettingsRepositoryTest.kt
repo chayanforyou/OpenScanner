@@ -24,7 +24,7 @@ class DataStoreSettingsRepositoryTest {
     fun choicesOutliveTheApp() {
         val store = MemoryStore()
         val chosen = AppSettings(
-            autoCapture = true, cameraGrid = true, photoSize = PhotoSize(3264, 2448),
+            autoCapture = true, cameraGrid = true, cameraSound = false, photoSize = PhotoSize(3264, 2448),
             flash = FlashMode.Auto, captureMode = CaptureMode.Batch, bookSpread = BookSpread.Single,
             pageGrid = true, collageLayout = CollageLayout.Six, brush = Ink(-16711936, 0.5f, 0.3f), signaturePen = Ink(-16777216, 1f, 0.12f),
             smartEraseSize = 0.9f, eraserSize = 0.1f,

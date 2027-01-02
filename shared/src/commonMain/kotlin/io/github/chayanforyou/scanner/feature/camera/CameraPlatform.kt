@@ -13,8 +13,8 @@ interface PhotoCamera {
     /** Largest first. */
     val photoSizes: List<PhotoSize>
 
-    /** Writes one photo to [targetPath], or throws [PhotoException]. */
-    suspend fun takePhoto(targetPath: String)
+    /** Writes one photo to [targetPath], or throws [PhotoException]. In some countries the sound cannot be turned off. */
+    suspend fun takePhoto(targetPath: String, withSound: Boolean)
 }
 
 /**
