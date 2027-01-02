@@ -28,6 +28,7 @@ constexpr double kEcoGain = 3.5;
 constexpr double kInkNoise = 12;
 constexpr double kPaperSpread = 10;
 constexpr int kFewestLetters = 12;
+constexpr float kBandShape = 3.5f;
 
 const Quad kFullFrame = {cv::Point2f(0, 0), cv::Point2f(1, 0), cv::Point2f(1, 1), cv::Point2f(0, 1)};
 
@@ -741,6 +742,28 @@ cv::Mat turned(const cv::Mat& img, int quarterTurns) {
     }
 }
 
+std::vector<uchar> sortedLevels(const cv::Mat& gray, const cv::Mat& mask) {
+    std::vector<uchar> found;
+    for (int y = 0; y < gray.rows; ++y) {
+        for (int x = 0; x < gray.cols; ++x) if (mask.at<uchar>(y, x)) found.push_back(gray.at<uchar>(y, x));
+    }
+    std::sort(found.begin(), found.end());
+    return found;
+}
+
+bool hasWriting(const cv::Mat& gray, const cv::Mat& paper, const cv::Mat& area) {
+    cv::Mat limit, labels, stats, centroids;
+    paper.convertTo(limit, CV_8U, 0.75);
+    const cv::Mat ink = (gray < limit) & area;
+    const int count = cv::connectedComponentsWithStats(ink, labels, stats, centroids, 8, CV_32S);
+    int letters = 0;
+    for (int i = 1; i < count; ++i) {
+        const int height = stats.at<int>(i, cv::CC_STAT_HEIGHT);
+        letters += height >= 3 && height <= gray.rows / 15;
+    }
+    return letters >= kFewestLetters;
+}
+
 // A picture printed on a page has a stronger outline than the page itself. What gives it away is the paper around it:
 // even, brighter than the picture and with writing on it.
 bool liesOnWrittenPaper(const cv::Mat& bgr, const Quad& quad) {
@@ -755,28 +778,37 @@ bool liesOnWrittenPaper(const cv::Mat& bgr, const Quad& quad) {
     if (cv::countNonZero(around) < static_cast<int>(gray.total()) / 20) return false;
     cv::morphologyEx(gray, paper, cv::MORPH_CLOSE, square(15));
 
-    const auto levelsOf = [&](const cv::Mat& mask) {
-        std::vector<uchar> found;
-        for (int y = 0; y < paper.rows; ++y) {
-            for (int x = 0; x < paper.cols; ++x) if (mask.at<uchar>(y, x)) found.push_back(paper.at<uchar>(y, x));
-        }
-        std::sort(found.begin(), found.end());
-        return found;
-    };
-    const auto outer = levelsOf(around), inner = levelsOf(inside);
+    const auto outer = sortedLevels(paper, around), inner = sortedLevels(paper, inside);
     if (inner.empty() || outer[outer.size() / 20] < outer[outer.size() * 19 / 20] * 0.85) return false;
     if (outer[outer.size() / 2] < inner[inner.size() / 2] * 1.1) return false;
+    return hasWriting(gray, paper, around);
+}
 
-    cv::Mat limit, labels, stats, centroids;
-    paper.convertTo(limit, CV_8U, 0.75);
-    const cv::Mat ink = (gray < limit) & around;
-    const int count = cv::connectedComponentsWithStats(ink, labels, stats, centroids, 8, CV_32S);
-    int letters = 0;
-    for (int i = 1; i < count; ++i) {
-        const int height = stats.at<int>(i, cv::CC_STAT_HEIGHT);
-        letters += height >= 3 && height <= gray.rows / 15;
+bool isBand(const Quad& q) {
+    const float across = dist(q[0], q[1]) + dist(q[2], q[3]), down = dist(q[1], q[2]) + dist(q[3], q[0]);
+    return std::max(across, down) > kBandShape * std::min(across, down);
+}
+
+// A coloured header has a clearer outline than its page when the photo cuts the page off.
+// What gives it away is even paper with writing on it along one of its long sides.
+bool isHeaderOfPage(const cv::Mat& bgr, const Quad& band) {
+    if (!isBand(band)) return false;
+    const cv::Mat gray = toGray(bgr);
+    cv::Mat paper;
+    cv::morphologyEx(gray, paper, cv::MORPH_CLOSE, square(15));
+    const int longSide = dist(band[0], band[1]) > dist(band[1], band[2]) ? 0 : 1;
+    for (const int i : {longSide, longSide + 2}) {
+        const cv::Point2f a = band[i], b = band[(i + 1) % 4], outward((b - a).y, -(b - a).x);
+        std::vector<cv::Point> outline;
+        for (const auto& p : {a + outward * 0.03f, b + outward * 0.03f, b + outward * 0.4f, a + outward * 0.4f}) outline.emplace_back(cvRound(p.x), cvRound(p.y));
+        cv::Mat beside = cv::Mat::zeros(gray.size(), CV_8U);
+        cv::fillConvexPoly(beside, outline, 255);
+        const auto levels = sortedLevels(paper, beside);
+        if (static_cast<double>(levels.size()) < cv::contourArea(outline) / 2) continue;
+        if (levels[levels.size() / 10] < levels[levels.size() * 9 / 10] * 0.75) continue;
+        if (hasWriting(gray, paper, beside)) return true;
     }
-    return letters >= kFewestLetters;
+    return false;
 }
 
 }  // namespace
@@ -834,13 +866,24 @@ Detection detectPage(const cv::Mat& bgr) {
 
     const float w = coarse.cols - 1.f, h = coarse.rows - 1.f;
     const Quad frame = {cv::Point2f(0, 0), cv::Point2f(w, 0), cv::Point2f(w, h), cv::Point2f(0, h)};
-    Quad best = frame;
-    PageScore found{0, 0};
-    for (const auto& q : candidates) {
-        const PageScore score = scorePage(q, edges);
-        if (score.value <= found.value) continue;
-        found = score;
-        best = q;
+    Quad best;
+    PageScore found;
+    const auto pickClearest = [&] {
+        best = frame;
+        found = {0, 0};
+        for (const auto& q : candidates) {
+            const PageScore score = scorePage(q, edges);
+            if (score.value <= found.value) continue;
+            found = score;
+            best = q;
+        }
+    };
+    pickClearest();
+    Quad onSmall = best;
+    for (auto& p : onSmall) p = {p.x / sx, p.y / sy};
+    if (isHeaderOfPage(small, onSmall)) {
+        candidates.erase(std::remove_if(candidates.begin(), candidates.end(), isBand), candidates.end());
+        pickClearest();
     }
     if (found.edge < kLeastEdge) return {kFullFrame, 0};
     best = withHeader(withoutRim(best, candidates, edges), candidates, edges);
