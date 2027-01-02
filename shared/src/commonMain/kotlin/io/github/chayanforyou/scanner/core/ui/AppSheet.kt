@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -94,7 +95,8 @@ fun AppSheet(
         }
     }
     ModalBottomSheet(
-        onDismiss, sheetState = sheet, shape = if (fillsScreen) RectangleShape else topCorners(),
+        onDismiss, sheetState = sheet, sheetMaxWidth = if (fillsScreen) Dp.Unspecified else BottomSheetDefaults.SheetMaxWidth,
+        shape = if (fillsScreen) RectangleShape else topCorners(),
         containerColor = bodyColor, contentColor = scheme.onSurface, scrimColor = Palette.Black.copy(alpha = 0.5f), dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) {
