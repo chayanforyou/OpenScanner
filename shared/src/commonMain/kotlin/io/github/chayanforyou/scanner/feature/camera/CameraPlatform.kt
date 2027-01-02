@@ -21,6 +21,7 @@ interface PhotoCamera {
  * The live picture of the rear camera, fitted inside [modifier].
  * Photos have the size [photoSize], or the largest when it is null or this camera lacks it.
  * [onCamera] gets the camera once it runs, or null when this device has none.
+ * [onVolumeButton] is called when either volume button goes down. While it is null the buttons change the volume.
  */
 @Composable
 expect fun CameraPreview(
@@ -28,6 +29,7 @@ expect fun CameraPreview(
     photoSize: PhotoSize?,
     onFrame: (read: () -> CameraFrame) -> Unit,
     onCamera: (PhotoCamera?) -> Unit,
+    onVolumeButton: (() -> Unit)?,
     modifier: Modifier = Modifier,
 )
 

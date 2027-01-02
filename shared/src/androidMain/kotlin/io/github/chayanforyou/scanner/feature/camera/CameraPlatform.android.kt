@@ -7,6 +7,7 @@ import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.media.MediaActionSound
 import android.os.Build
+import android.view.KeyEvent
 import android.view.Surface
 import androidx.annotation.OptIn
 import androidx.camera.camera2.Camera2Config
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -64,6 +66,7 @@ actual fun CameraPreview(
     photoSize: PhotoSize?,
     onFrame: (read: () -> CameraFrame) -> Unit,
     onCamera: (PhotoCamera?) -> Unit,
+    onVolumeButton: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -126,7 +129,25 @@ actual fun CameraPreview(
         controller.usePhotoSize(photoSize)
         sizeInUse = photoSize
     }
+    if (onVolumeButton != null) VolumeButtons(onVolumeButton)
     AndroidView({ preview }, modifier)
+}
+
+/** A window of its own, such as a dialog, gets its keys itself, so there the buttons still change the volume. */
+@Composable
+private fun VolumeButtons(onPress: () -> Unit) {
+    val view = LocalView.current
+    val currentOnPress by rememberUpdatedState(onPress)
+    DisposableEffect(view) {
+        val listener = ViewCompat.OnUnhandledKeyEventListenerCompat { _, event ->
+            val isVolume = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+            // A button held down repeats, but takes one photo.
+            if (isVolume && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) currentOnPress()
+            isVolume
+        }
+        ViewCompat.addOnUnhandledKeyEventListener(view, listener)
+        onDispose { ViewCompat.removeOnUnhandledKeyEventListener(view, listener) }
+    }
 }
 
 // Only the rear camera is used. Looking for the others too makes the start slower, by seconds when one of them is broken.

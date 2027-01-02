@@ -3,6 +3,7 @@ package io.github.chayanforyou.scanner.feature.camera
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,6 +38,7 @@ actual fun CameraPreview(
     photoSize: PhotoSize?,
     onFrame: (read: () -> CameraFrame) -> Unit,
     onCamera: (PhotoCamera?) -> Unit,
+    onVolumeButton: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val currentOnFrame by rememberUpdatedState(onFrame)
@@ -50,6 +52,7 @@ actual fun CameraPreview(
     if (camera == null) return
     LaunchedEffect(flash) { camera.flash = flash }
     LaunchedEffect(photoSize) { camera.usePhotoSize(photoSize) }
+    SideEffect { camera.onVolumeButton = onVolumeButton }
     UIKitView(factory = { camera.view }, modifier = modifier, properties = UIKitInteropProperties(interactionMode = null))
 }
 

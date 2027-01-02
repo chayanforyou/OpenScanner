@@ -78,6 +78,8 @@ fun CameraScreen(
     var confirmingDiscard by remember { mutableStateOf(false) }
     val currentCamera by rememberUpdatedState(camera)
     val chooseMode = { mode: ScanMode -> aligned = true; send(CameraEvent.ScanModeSelected(mode)) }
+    // Presses during a photo do nothing, rather than bring up the volume.
+    val volumeTakesPhotos = camera != null && state.border == null && !state.choosingCard && !showsAllFeatures && !confirmingDiscard
     val leave = { if (state.photos.isEmpty()) onBack() else confirmingDiscard = true }
 
     val sheet = state.sheet.takeIf { state.showsSheet }
@@ -120,7 +122,10 @@ fun CameraScreen(
                         when {
                             access.granted && !cameraMissing -> {
                                 val photoArea = Modifier.size(photoHeight * PHOTO_RATIO, photoHeight)
-                                CameraPreview(state.settings.flash, state.settings.photoSize, viewModel::checkFrame, { camera = it; cameraMissing = it == null }, photoArea)
+                                CameraPreview(
+                                    state.settings.flash, state.settings.photoSize, viewModel::checkFrame, { camera = it; cameraMissing = it == null },
+                                    onVolumeButton = if (volumeTakesPhotos) viewModel::pressShutter else null, photoArea,
+                                )
                                 if (state.scanMode == ScanMode.IdCards) state.cardSide?.let { CardGuide(state.card, it, PHOTO_RATIO, photoArea) }
                                 else ViewfinderOverlay(
                                     state.tracker, state.settings.cameraGrid, outlined = state.scanMode == ScanMode.Document && aligned && !state.busy, photoArea,
